@@ -1,5 +1,6 @@
 import yaml from 'js-yaml'
 import { StrategyGroupConfig, StrategyType } from '@/types'
+import { API_CONFIG } from '@/lib/config'
 
 const connectorMapping = {
   'strategy_dynamic_quick_stop': 'hyperliquid_perpetual',
@@ -48,11 +49,11 @@ export async function generateControllerConfigs(
   // Send configs to API to save
   for (const config of configs) {
     try {
-      const response = await fetch('/api/hummingbot/controllers/configs/' + config.filename.replace('.yml', ''), {
+      const response = await fetch(API_CONFIG.getEndpoint('controllers/configs/' + config.filename.replace('.yml', '')), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Basic ' + btoa('admin:admin') // Default credentials
+          'Authorization': API_CONFIG.getAuthHeader()
         },
         body: JSON.stringify(yaml.load(config.content))
       })

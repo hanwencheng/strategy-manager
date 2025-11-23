@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings } from 'lucide-react'
 import { DeploymentConfig, ControllerConfig } from '@/types'
+import { API_CONFIG } from '@/lib/config'
 
 interface Account {
   name: string;
@@ -33,9 +34,9 @@ export default function DeploymentPage() {
 
   const loadAccounts = async () => {
     try {
-      const response = await fetch('http://localhost:8000/accounts/', {
+      const response = await fetch(API_CONFIG.getEndpoint('accounts/'), {
         headers: {
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         }
       })
       if (response.ok) {
@@ -49,9 +50,9 @@ export default function DeploymentPage() {
 
   const loadControllerConfigs = async () => {
     try {
-      const response = await fetch('/api/hummingbot/controllers/configs/', {
+      const response = await fetch(API_CONFIG.getEndpoint('controllers/configs/'), {
         headers: {
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         }
       })
       if (response.ok) {
@@ -109,11 +110,11 @@ export default function DeploymentPage() {
         controllers_config: deploymentConfig.controller_configs
       }
 
-      const scriptResponse = await fetch(`/api/hummingbot/scripts/configs/${scriptConfigName}`, {
+      const scriptResponse = await fetch(API_CONFIG.getEndpoint(`scripts/configs/${scriptConfigName}`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         },
         body: JSON.stringify(scriptConfigData)
       })
@@ -131,11 +132,11 @@ export default function DeploymentPage() {
         headless: true
       }
 
-      const deployResponse = await fetch('/api/hummingbot/bot-orchestration/deploy-v2-script', {
+      const deployResponse = await fetch(API_CONFIG.getEndpoint('bot-orchestration/deploy-v2-script'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         },
         body: JSON.stringify(deploymentData)
       })

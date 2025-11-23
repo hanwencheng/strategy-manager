@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Wallet, AlertTriangle, RefreshCw, TrendingUp, TrendingDown, DollarSign, Activity, Eye, EyeOff } from 'lucide-react'
+import { API_CONFIG } from '@/lib/config'
 
 interface Account {
   name: string;
@@ -55,9 +56,9 @@ export default function PortfolioPage() {
   const loadPortfolioData = async () => {
     try {
       // Load accounts first
-      const accountsResponse = await fetch('/api/hummingbot/accounts/', {
+      const accountsResponse = await fetch(API_CONFIG.getEndpoint('accounts/'), {
         headers: {
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         }
       })
 
@@ -67,11 +68,11 @@ export default function PortfolioPage() {
         setAccounts(accountsList)
 
         // Load portfolio state for all accounts
-        const portfolioResponse = await fetch('/api/hummingbot/portfolio/state', {
+        const portfolioResponse = await fetch(API_CONFIG.getEndpoint('portfolio/state'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Basic ' + btoa('admin:admin')
+            'Authorization': API_CONFIG.getAuthHeader()
           },
           body: JSON.stringify({})
         })
@@ -80,11 +81,11 @@ export default function PortfolioPage() {
           const portfolioData = await portfolioResponse.json()
 
           // Load positions for accounts with credentials
-          const positionsResponse = await fetch('/api/hummingbot/trading/positions', {
+          const positionsResponse = await fetch(API_CONFIG.getEndpoint('trading/positions'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': 'Basic ' + btoa('admin:admin')
+              'Authorization': API_CONFIG.getAuthHeader()
             },
             body: JSON.stringify({})
           })

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Activity, Play, Square, MoreHorizontal, TrendingUp, TrendingDown, Clock, DollarSign, Target, AlertCircle } from 'lucide-react'
 import { BotInstance } from '@/types'
+import { API_CONFIG } from '@/lib/config'
 
 interface BotStatus {
   bot_name: string;
@@ -29,9 +30,9 @@ export default function InstancesPage() {
 
   const loadInstances = async () => {
     try {
-      const response = await fetch('/api/hummingbot/bot-orchestration/status', {
+      const response = await fetch(API_CONFIG.getEndpoint('bot-orchestration/status'), {
         headers: {
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         }
       })
 
@@ -58,11 +59,11 @@ export default function InstancesPage() {
 
   const handleStopInstance = async (botName: string) => {
     try {
-      const response = await fetch('/api/hummingbot/bot-orchestration/stop-bot', {
+      const response = await fetch(API_CONFIG.getEndpoint('bot-orchestration/stop-bot'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Basic ' + btoa('admin:admin')
+          'Authorization': API_CONFIG.getAuthHeader()
         },
         body: JSON.stringify({
           bot_name: botName,

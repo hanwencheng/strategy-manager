@@ -153,9 +153,9 @@ The application is configured to connect to `http://localhost:8000` by default.
 
 #### Remote API Configuration
 
-If your Hummingbot API is hosted remotely (e.g., `http://18.136.61.123:8000`), you need to configure the connection:
+If your Hummingbot API is hosted remotely (e.g., `http://18.136.61.123:8000`), you can easily switch by updating the configuration:
 
-**Option 1: Environment Variables (Recommended)**
+**Method 1: Environment Variables (Recommended)**
 
 1. Create a `.env.local` file in the project root:
 ```bash
@@ -165,18 +165,26 @@ HUMMINGBOT_API_USERNAME=admin
 HUMMINGBOT_API_PASSWORD=admin
 ```
 
-2. Update API routes to use environment variables (see "API Route Updates" section below)
-
-**Option 2: Direct Configuration**
-
-Update the API URL in each API route file (`/app/api/hummingbot/*/route.ts`):
-```typescript
-// Change from:
-const response = await fetch('http://localhost:8000/endpoint'
-
-// To:
-const response = await fetch('http://18.136.61.123:8000/endpoint'
+2. Restart the development server:
+```bash
+npm run dev
 ```
+
+**Method 2: Configuration File**
+
+Edit `/lib/config.ts` directly:
+```typescript
+export const API_CONFIG = {
+  baseUrl: 'http://18.136.61.123:8000',  // Change this line
+  username: 'admin',
+  password: 'admin',
+  // ... rest remains the same
+}
+```
+
+**Quick Environment Switching:**
+
+The application uses a centralized configuration system. All API calls go through `/lib/config.ts`, making it easy to switch environments by changing just one setting.
 
 ### CORS Configuration
 
@@ -237,29 +245,19 @@ const nextConfig = {
 module.exports = nextConfig
 ```
 
-### API Route Updates
+### Configuration Architecture
 
-To use environment variables in your API routes, update each route file:
+The application uses a centralized configuration system:
 
-**Example: `/app/api/hummingbot/accounts/route.ts`**
-```typescript
-const API_BASE_URL = process.env.NEXT_PUBLIC_HUMMINGBOT_API_URL || 'http://localhost:8000'
-const API_USERNAME = process.env.HUMMINGBOT_API_USERNAME || 'admin'
-const API_PASSWORD = process.env.HUMMINGBOT_API_PASSWORD || 'admin'
+- **Configuration File**: `/lib/config.ts` - Single source of truth for API settings
+- **Environment Variables**: Override defaults via `.env.local` file
+- **Helper Functions**: Automatic URL building and authentication headers
 
-export async function GET() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/accounts/`, {
-      headers: {
-        'Authorization': 'Basic ' + btoa(`${API_USERNAME}:${API_PASSWORD}`)
-      }
-    })
-    // ... rest of the code
-  } catch (error) {
-    // ... error handling
-  }
-}
-```
+**Benefits:**
+- **Single Point of Change**: Update one file to switch environments
+- **Type Safety**: TypeScript ensures correct API usage
+- **Environment Support**: Seamless switching between local/remote/production
+- **Credential Management**: Centralized authentication handling
 
 ### Network Security Considerations
 
