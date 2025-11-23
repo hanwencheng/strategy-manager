@@ -1,0 +1,350 @@
+'use client'
+
+import { useState } from 'react'
+import { Save, Info, TrendingUp, Shield, Target, Clock } from 'lucide-react'
+import { StrategyGroupConfig, StrategyType, StrategyInfo } from '@/types'
+import { generateControllerConfigs } from '@/utils/configGenerator'
+
+const strategyInfos: StrategyInfo[] = [
+  {
+    name: 'strategy_dynamic_quick_stop',
+    displayName: 'Dynamic Quick Stop',
+    description: 'Responsive trading with dynamic profit taking and quick stop loss protection',
+    characteristics: ['Dynamic profit taking', 'Quick stop loss', 'Responsive to market'],
+    riskProfile: 'Medium'
+  },
+  {
+    name: 'strategy_longterm_quick_stop',
+    displayName: 'Long-term Quick Stop',
+    description: 'Patient profit taking with strict risk management',
+    characteristics: ['Patient profit taking', 'Quick stop loss', 'Trending markets'],
+    riskProfile: 'Medium'
+  },
+  {
+    name: 'strategy_dynamic_conservative_stop',
+    displayName: 'Dynamic Conservative Stop',
+    description: 'Flexible profit and risk management with volatility tolerance',
+    characteristics: ['Dynamic profit taking', 'Progressive stop loss', 'Volatility tolerant'],
+    riskProfile: 'Low'
+  },
+  {
+    name: 'strategy_longterm_conservative_stop',
+    displayName: 'Long-term Conservative Stop',
+    description: 'Maximum profit patience with progressive risk management',
+    characteristics: ['Patient profit taking', 'Progressive stop loss', 'Long-term trends'],
+    riskProfile: 'Low'
+  }
+]
+
+export default function StrategyPage() {
+  const [config, setConfig] = useState<StrategyGroupConfig>({
+    ticker: 'BTC-USDT',
+    direction_buy: true,
+    entry_price: 50000,
+    level_number: 5,
+    level_pct: 0.01,
+    level_size: 100,
+    time_limit: 24
+  })
+
+  const [selectedStrategies, setSelectedStrategies] = useState<Set<StrategyType>>(
+    new Set(['strategy_dynamic_quick_stop'])
+  )
+
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [lastGenerated, setLastGenerated] = useState<string | null>(null)
+
+  const handleConfigChange = (field: keyof StrategyGroupConfig, value: any) => {
+    setConfig(prev => ({
+      ...prev,
+      [field]: value
+    }))
+  }
+
+  const toggleStrategy = (strategyName: StrategyType) => {
+    setSelectedStrategies(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(strategyName)) {
+        newSet.delete(strategyName)
+      } else {
+        newSet.add(strategyName)
+      }
+      return newSet
+    })
+  }
+
+  const handleSave = async () => {
+    setIsGenerating(true)
+    try {
+      await generateControllerConfigs(config, Array.from(selectedStrategies))
+      setLastGenerated(new Date().toLocaleString())
+    } catch (error) {
+      console.error('Failed to generate configs:', error)
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  const calculateProfitLevel = () => {
+    const direction = config.direction_buy ? 1 : -1
+    return config.entry_price * (1 + direction * config.level_number * config.level_pct)
+  }
+
+  const calculateStopLossLevel = () => {
+    const direction = config.direction_buy ? 1 : -1
+    return config.entry_price * (1 - direction * 2 * config.level_number * config.level_pct)
+  }
+
+  const getRiskColor = (risk: string) => {
+    switch (risk) {
+      case 'Low': return 'text-primary'
+      case 'Medium': return 'text-warning'
+      case 'High': return 'text-danger'
+      default: return 'text-gray-400'
+    }
+  }
+
+  return (
+    <div className="space-y-8 animate-fadeIn">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-light">Strategy Configuration</h1>
+          <p className="text-gray-400 mt-2">Configure base parameters for your trading strategies</p>
+        </div>
+        <div className="flex items-center space-x-4">
+          {lastGenerated && (
+            <span className="text-sm text-gray-400">
+              Last generated: {lastGenerated}
+            </span>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={selectedStrategies.size === 0 || isGenerating}
+            className="btn-primary flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isGenerating ? (
+              <div className="spinner"></div>
+            ) : (
+              <Save size={18} />
+            )}
+            <span>{isGenerating ? 'Generating...' : 'Generate Configs'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Strategy Configuration Form */}
+        <div className="lg:col-span-2">
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-6 flex items-center">
+              <Target className="mr-2 text-primary" size={20} />
+              Base Strategy Configuration
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Ticker Symbol
+                </label>
+                <input
+                  type="text"
+                  value={config.ticker}
+                  onChange={(e) => handleConfigChange('ticker', e.target.value)}
+                  placeholder="BTC-USDT"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Direction
+                </label>
+                <select
+                  value={config.direction_buy.toString()}
+                  onChange={(e) => handleConfigChange('direction_buy', e.target.value === 'true')}
+                  className="w-full"
+                >
+                  <option value="true">Buy (Long)</option>
+                  <option value="false">Sell (Short)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Entry Price
+                </label>
+                <input
+                  type="number"
+                  value={config.entry_price}
+                  onChange={(e) => handleConfigChange('entry_price', parseFloat(e.target.value) || 0)}
+                  placeholder="50000"
+                  step="0.01"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Number of Levels
+                </label>
+                <input
+                  type="number"
+                  value={config.level_number}
+                  onChange={(e) => handleConfigChange('level_number', parseInt(e.target.value) || 0)}
+                  placeholder="5"
+                  min="1"
+                  max="20"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Level Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  value={config.level_pct * 100}
+                  onChange={(e) => handleConfigChange('level_pct', (parseFloat(e.target.value) || 0) / 100)}
+                  placeholder="1.0"
+                  step="0.1"
+                  min="0.1"
+                  max="10"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Level Size (Quote Asset)
+                </label>
+                <input
+                  type="number"
+                  value={config.level_size}
+                  onChange={(e) => handleConfigChange('level_size', parseFloat(e.target.value) || 0)}
+                  placeholder="100"
+                  step="10"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2 flex items-center">
+                  <Clock size={16} className="mr-1" />
+                  Time Limit (Hours)
+                </label>
+                <input
+                  type="number"
+                  value={config.time_limit}
+                  onChange={(e) => handleConfigChange('time_limit', parseInt(e.target.value) || 0)}
+                  placeholder="24"
+                  min="1"
+                  max="168"
+                  className="w-full"
+                />
+              </div>
+            </div>
+
+            {/* Calculated Levels Preview */}
+            <div className="mt-8 p-4 bg-dark-300 rounded-lg">
+              <h3 className="font-semibold mb-3 text-primary">Calculated Levels Preview</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <span className="text-gray-400">Entry Price:</span>
+                  <span className="ml-2 text-light font-medium">
+                    ${config.entry_price.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-400">Final Profit Level:</span>
+                  <span className="ml-2 text-primary font-medium">
+                    ${calculateProfitLevel().toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-400">Final Stop Loss:</span>
+                  <span className="ml-2 text-danger font-medium">
+                    ${calculateStopLossLevel().toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Strategy Selection */}
+        <div>
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-6 flex items-center">
+              <Shield className="mr-2 text-secondary" size={20} />
+              Strategy Selection
+            </h2>
+
+            <div className="space-y-4">
+              {strategyInfos.map((strategy) => (
+                <div
+                  key={strategy.name}
+                  className={`border rounded-lg p-4 cursor-pointer transition-all ${
+                    selectedStrategies.has(strategy.name)
+                      ? 'border-primary bg-primary/10'
+                      : 'border-dark-400 hover:border-secondary'
+                  }`}
+                  onClick={() => toggleStrategy(strategy.name)}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-medium text-light">{strategy.displayName}</h3>
+                      <p className="text-sm text-gray-400 mt-1">{strategy.description}</p>
+
+                      <div className="mt-3">
+                        <div className={`inline-flex items-center text-xs px-2 py-1 rounded ${getRiskColor(strategy.riskProfile)} bg-opacity-20`}>
+                          <TrendingUp size={12} className="mr-1" />
+                          {strategy.riskProfile} Risk
+                        </div>
+                      </div>
+
+                      <div className="mt-2">
+                        <div className="flex flex-wrap gap-1">
+                          {strategy.characteristics.map((char, index) => (
+                            <span
+                              key={index}
+                              className="text-xs bg-dark-400 px-2 py-1 rounded text-gray-300"
+                            >
+                              {char}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
+                      selectedStrategies.has(strategy.name)
+                        ? 'border-primary bg-primary'
+                        : 'border-gray-400'
+                    }`}>
+                      {selectedStrategies.has(strategy.name) && (
+                        <div className="w-2 h-2 bg-dark-100 rounded"></div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {selectedStrategies.size === 0 && (
+              <div className="mt-4 p-3 bg-warning/20 border border-warning rounded-lg">
+                <div className="flex items-center">
+                  <Info size={16} className="text-warning mr-2" />
+                  <span className="text-warning text-sm">
+                    Please select at least one strategy
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,98 @@
+import yaml from 'js-yaml'
+import { StrategyGroupConfig, StrategyType } from '@/types'
+
+const connectorMapping = {
+  'strategy_dynamic_quick_stop': 'hyperliquid_perpetual',
+  'strategy_longterm_quick_stop': 'hyperliquid_perpetual',
+  'strategy_dynamic_conservative_stop': 'hyperliquid_perpetual',
+  'strategy_longterm_conservative_stop': 'hyperliquid_perpetual'
+}
+
+export async function generateControllerConfigs(
+  baseConfig: StrategyGroupConfig,
+  strategies: StrategyType[]
+) {
+  const configs = strategies.map(strategy => {
+    const configId = `${strategy}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+
+    const controllerConfig = {
+      id: configId,
+      controller_name: strategy,
+      controller_type: 'market_making',
+      candles_config: [],
+
+      // Trading pair configuration
+      connector_name: connectorMapping[strategy],
+      trading_pair: baseConfig.ticker,
+
+      // Strategy parameters
+      ticker: baseConfig.ticker,
+      direction_buy: baseConfig.direction_buy,
+      entry_price: baseConfig.entry_price,
+      level_number: baseConfig.level_number,
+      level_pct: baseConfig.level_pct,
+      level_size: baseConfig.level_size,
+      time_limit: baseConfig.time_limit
+    }
+
+    return {
+      filename: `${configId}.yml`,
+      content: yaml.dump(controllerConfig, {
+        lineWidth: -1,
+        noRefs: true,
+        quotingType: '"'
+      })
+    }
+  })
+
+  // Send configs to API to save
+  for (const config of configs) {
+    try {
+      const response = await fetch('/api/hummingbot/controllers/configs/' + config.filename.replace('.yml', ''), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Basic ' + btoa('admin:admin') // Default credentials
+        },
+        body: JSON.stringify(yaml.load(config.content))
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to save config ${config.filename}`)
+      }
+    } catch (error) {
+      console.error(`Error saving config ${config.filename}:`, error)
+      throw error
+    }
+  }
+
+  return configs
+}
+
+export function calculateStrategyLevels(config: StrategyGroupConfig) {
+  const direction = config.direction_buy ? 1 : -1
+
+  const finalProfitLevel = config.entry_price * (1 + direction * config.level_number * config.level_pct)
+  const finalStopLossLevel = config.entry_price * (1 - direction * 2 * config.level_number * config.level_pct)
+
+  const levels = []
+
+  for (let i = 0; i < config.level_number; i++) {
+    const accumulatePrice = config.entry_price - (i * config.level_pct * direction)
+
+    levels.push({
+      level: i,
+      accumulatePrice,
+      profitPrice: finalProfitLevel,
+      stopLossPrice: finalStopLossLevel,
+      size: config.level_size
+    })
+  }
+
+  return {
+    levels,
+    finalProfitLevel,
+    finalStopLossLevel,
+    totalCapital: config.level_size * config.level_number
+  }
+}

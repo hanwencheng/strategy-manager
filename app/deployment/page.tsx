@@ -1,0 +1,396 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings } from 'lucide-react'
+import { DeploymentConfig, ControllerConfig } from '@/types'
+
+interface Account {
+  name: string;
+  connector: string;
+  status: 'active' | 'warning' | 'error';
+}
+
+export default function DeploymentPage() {
+  const [deploymentConfig, setDeploymentConfig] = useState<DeploymentConfig>({
+    instance_name: '',
+    account_name: '',
+    controller_configs: []
+  })
+
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [availableConfigs, setAvailableConfigs] = useState<ControllerConfig[]>([])
+  const [selectedConfigs, setSelectedConfigs] = useState<ControllerConfig[]>([])
+  const [isDeploying, setIsDeploying] = useState(false)
+  const [deploymentStatus, setDeploymentStatus] = useState<{
+    type: 'success' | 'error' | null;
+    message: string;
+  }>({ type: null, message: '' })
+
+  useEffect(() => {
+    loadAccounts()
+    loadControllerConfigs()
+  }, [])
+
+  const loadAccounts = async () => {
+    try {
+      const response = await fetch('/api/hummingbot/accounts/', {
+        headers: {
+          'Authorization': 'Basic ' + btoa('admin:admin')
+        }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        setAccounts(data.data || [])
+      }
+    } catch (error) {
+      console.error('Failed to load accounts:', error)
+    }
+  }
+
+  const loadControllerConfigs = async () => {
+    try {
+      const response = await fetch('/api/hummingbot/controllers/configs/', {
+        headers: {
+          'Authorization': 'Basic ' + btoa('admin:admin')
+        }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        setAvailableConfigs(data || [])
+      }
+    } catch (error) {
+      console.error('Failed to load controller configs:', error)
+    }
+  }
+
+  const handleConfigSelect = (config: ControllerConfig) => {
+    if (!selectedConfigs.find(c => c.id === config.id)) {
+      setSelectedConfigs([...selectedConfigs, config])
+      setDeploymentConfig(prev => ({
+        ...prev,
+        controller_configs: [...prev.controller_configs, `${config.id}.yml`]
+      }))
+    }
+  }
+
+  const handleConfigRemove = (configId: string) => {
+    setSelectedConfigs(selectedConfigs.filter(c => c.id !== configId))
+    setDeploymentConfig(prev => ({
+      ...prev,
+      controller_configs: prev.controller_configs.filter(c => c !== `${configId}.yml`)
+    }))
+  }
+
+  const calculateTotalCapital = () => {
+    return selectedConfigs.reduce((total, config) => {
+      return total + (config.level_size * config.level_number)
+    }, 0)
+  }
+
+  const handleDeploy = async () => {
+    if (!deploymentConfig.instance_name || !deploymentConfig.account_name || selectedConfigs.length === 0) {
+      setDeploymentStatus({
+        type: 'error',
+        message: 'Please fill in all required fields and select at least one controller config'
+      })
+      return
+    }
+
+    setIsDeploying(true)
+    setDeploymentStatus({ type: null, message: '' })
+
+    try {
+      // First, create a script config
+      const scriptConfigName = `${deploymentConfig.instance_name}_script_${Date.now()}`
+      const scriptConfigData = {
+        script_file_name: 'v2_with_controllers.py',
+        candles_config: [],
+        markets: {},
+        controllers_config: deploymentConfig.controller_configs
+      }
+
+      const scriptResponse = await fetch(`/api/hummingbot/scripts/configs/${scriptConfigName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Basic ' + btoa('admin:admin')
+        },
+        body: JSON.stringify(scriptConfigData)
+      })
+
+      if (!scriptResponse.ok) {
+        throw new Error('Failed to create script config')
+      }
+
+      // Then deploy the bot
+      const deploymentData = {
+        bot_name: deploymentConfig.instance_name,
+        script: 'v2_with_controllers.py',
+        script_config: `${scriptConfigName}.yml`,
+        account_name: deploymentConfig.account_name,
+        headless: true
+      }
+
+      const deployResponse = await fetch('/api/hummingbot/bot-orchestration/deploy-v2-script', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Basic ' + btoa('admin:admin')
+        },
+        body: JSON.stringify(deploymentData)
+      })
+
+      if (!deployResponse.ok) {
+        throw new Error('Failed to deploy bot instance')
+      }
+
+      const result = await deployResponse.json()
+
+      setDeploymentStatus({
+        type: 'success',
+        message: `Bot instance "${deploymentConfig.instance_name}" deployed successfully!`
+      })
+
+      // Reset form
+      setDeploymentConfig({
+        instance_name: '',
+        account_name: '',
+        controller_configs: []
+      })
+      setSelectedConfigs([])
+
+    } catch (error) {
+      setDeploymentStatus({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Deployment failed'
+      })
+    } finally {
+      setIsDeploying(false)
+    }
+  }
+
+  const getStrategyDisplayName = (controllerName: string) => {
+    const nameMap: Record<string, string> = {
+      'strategy_dynamic_quick_stop': 'Dynamic Quick Stop',
+      'strategy_longterm_quick_stop': 'Long-term Quick Stop',
+      'strategy_dynamic_conservative_stop': 'Dynamic Conservative Stop',
+      'strategy_longterm_conservative_stop': 'Long-term Conservative Stop'
+    }
+    return nameMap[controllerName] || controllerName
+  }
+
+  const getAccountStatus = (account: Account) => {
+    switch (account.status) {
+      case 'active':
+        return <CheckCircle className="text-primary" size={16} />
+      case 'warning':
+        return <AlertCircle className="text-warning" size={16} />
+      case 'error':
+        return <AlertCircle className="text-danger" size={16} />
+    }
+  }
+
+  return (
+    <div className="space-y-8 animate-fadeIn">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-light">Strategy Deployment</h1>
+          <p className="text-gray-400 mt-2">Configure and deploy trading strategies to your accounts</p>
+        </div>
+        <button
+          onClick={handleDeploy}
+          disabled={!deploymentConfig.instance_name || !deploymentConfig.account_name || selectedConfigs.length === 0 || isDeploying}
+          className="btn-primary flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isDeploying ? (
+            <div className="spinner"></div>
+          ) : (
+            <Rocket size={18} />
+          )}
+          <span>{isDeploying ? 'Deploying...' : 'Deploy Instance'}</span>
+        </button>
+      </div>
+
+      {/* Status Messages */}
+      {deploymentStatus.type && (
+        <div className={`p-4 rounded-lg border ${
+          deploymentStatus.type === 'success'
+            ? 'bg-primary/10 border-primary text-primary'
+            : 'bg-danger/10 border-danger text-danger'
+        }`}>
+          <div className="flex items-center">
+            {deploymentStatus.type === 'success' ? (
+              <CheckCircle size={20} className="mr-2" />
+            ) : (
+              <AlertCircle size={20} className="mr-2" />
+            )}
+            {deploymentStatus.message}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Deployment Configuration */}
+        <div className="space-y-6">
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-6 flex items-center">
+              <Settings className="mr-2 text-primary" size={20} />
+              Deployment Configuration
+            </h2>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Instance Name *
+                </label>
+                <input
+                  type="text"
+                  value={deploymentConfig.instance_name}
+                  onChange={(e) => setDeploymentConfig(prev => ({ ...prev, instance_name: e.target.value }))}
+                  placeholder="my-trading-instance"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Account *
+                </label>
+                <select
+                  value={deploymentConfig.account_name}
+                  onChange={(e) => setDeploymentConfig(prev => ({ ...prev, account_name: e.target.value }))}
+                  className="w-full"
+                >
+                  <option value="">Select an account...</option>
+                  {accounts.map((account) => (
+                    <option key={account.name} value={account.name}>
+                      {account.name} ({account.connector})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Account Status */}
+            {accounts.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-sm font-medium text-gray-300 mb-3">Available Accounts</h3>
+                <div className="space-y-2">
+                  {accounts.map((account) => (
+                    <div
+                      key={account.name}
+                      className="flex items-center justify-between p-3 bg-dark-300 rounded-lg"
+                    >
+                      <div>
+                        <span className="font-medium">{account.name}</span>
+                        <span className="text-gray-400 ml-2">({account.connector})</span>
+                      </div>
+                      {getAccountStatus(account)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Selected Configs Summary */}
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-4">Selected Strategies</h2>
+
+            {selectedConfigs.length === 0 ? (
+              <p className="text-gray-400">No strategies selected</p>
+            ) : (
+              <div className="space-y-3">
+                {selectedConfigs.map((config) => (
+                  <div
+                    key={config.id}
+                    className="flex items-center justify-between p-3 bg-dark-300 rounded-lg"
+                  >
+                    <div className="flex-1">
+                      <div className="font-medium">{getStrategyDisplayName(config.controller_name)}</div>
+                      <div className="text-sm text-gray-400">
+                        {config.trading_pair} • ${config.level_size * config.level_number} capital
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleConfigRemove(config.id)}
+                      className="p-2 text-danger hover:bg-danger/10 rounded transition-colors"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+
+                <div className="pt-3 border-t border-dark-400">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-400">Total Capital Required:</span>
+                    <span className="font-semibold text-light">${calculateTotalCapital().toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Available Controller Configs */}
+        <div className="card">
+          <h2 className="text-xl font-semibold mb-6 flex items-center">
+            <Plus className="mr-2 text-secondary" size={20} />
+            Available Controller Configs
+          </h2>
+
+          {availableConfigs.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-gray-400">No controller configs available</p>
+              <p className="text-sm text-gray-500 mt-2">
+                Create some strategies first in the Strategy page
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {availableConfigs.map((config) => {
+                const isSelected = selectedConfigs.some(c => c.id === config.id)
+
+                return (
+                  <div
+                    key={config.id}
+                    className={`border rounded-lg p-4 cursor-pointer transition-all ${
+                      isSelected
+                        ? 'border-primary bg-primary/5'
+                        : 'border-dark-400 hover:border-secondary'
+                    }`}
+                    onClick={() => !isSelected && handleConfigSelect(config)}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <h3 className="font-medium text-light">
+                          {getStrategyDisplayName(config.controller_name)}
+                        </h3>
+                        <div className="text-sm text-gray-400 mt-1">
+                          {config.trading_pair} • {config.direction_buy ? 'Long' : 'Short'}
+                        </div>
+                        <div className="flex items-center space-x-4 text-xs text-gray-500 mt-2">
+                          <span>Entry: ${config.entry_price?.toLocaleString()}</span>
+                          <span>Levels: {config.level_number}</span>
+                          <span>Size: ${config.level_size}</span>
+                          <span>Total: ${(config.level_size * config.level_number)?.toLocaleString()}</span>
+                        </div>
+                      </div>
+
+                      {isSelected ? (
+                        <CheckCircle className="text-primary" size={20} />
+                      ) : (
+                        <div className="w-5 h-5 border-2 border-gray-400 rounded"></div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
