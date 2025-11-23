@@ -40,8 +40,49 @@ export default function DeploymentPage() {
         }
       })
       if (response.ok) {
-        const data = await response.json()
-        setAccounts(data.data || [])
+        const accountNames = await response.json() as string[]
+
+        // For each account, get its credentials to build account objects
+        const accountPromises = accountNames.map(async (accountName) => {
+          try {
+            const credentialsResponse = await fetch(
+              API_CONFIG.getEndpoint(`accounts/${accountName}/credentials`),
+              {
+                headers: {
+                  'Authorization': API_CONFIG.getAuthHeader()
+                }
+              }
+            )
+
+            if (credentialsResponse.ok) {
+              const credentials = await credentialsResponse.json() as string[]
+              // Create account objects for each connector
+              return credentials.map(connector => ({
+                name: accountName,
+                connector: connector,
+                status: 'active' as const
+              }))
+            } else {
+              // Account exists but has no credentials
+              return [{
+                name: accountName,
+                connector: 'none',
+                status: 'error' as const
+              }]
+            }
+          } catch (error) {
+            console.error(`Failed to load credentials for ${accountName}:`, error)
+            return [{
+              name: accountName,
+              connector: 'none',
+              status: 'error' as const
+            }]
+          }
+        })
+
+        const accountArrays = await Promise.all(accountPromises)
+        const allAccounts = accountArrays.flat()
+        setAccounts(allAccounts)
       }
     } catch (error) {
       console.error('Failed to load accounts:', error)
