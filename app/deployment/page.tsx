@@ -33,7 +33,7 @@ export default function DeploymentPage() {
 
   const loadAccounts = async () => {
     try {
-      const response = await fetch('/api/hummingbot/accounts/', {
+      const response = await fetch('http://localhost:8000/accounts/', {
         headers: {
           'Authorization': 'Basic ' + btoa('admin:admin')
         }
