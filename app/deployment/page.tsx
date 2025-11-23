@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings, X } from 'lucide-react'
+import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings, X, Edit } from 'lucide-react'
 import { DeploymentConfig, ControllerConfig } from '@/types'
 import { API_CONFIG } from '@/lib/config'
 
@@ -31,6 +31,11 @@ export default function DeploymentPage() {
     configId: string;
     configName: string;
   }>({ isOpen: false, configId: '', configName: '' })
+  const [editConfig, setEditConfig] = useState<{
+    isOpen: boolean;
+    config: ControllerConfig | null;
+    editedConfig: ControllerConfig | null;
+  }>({ isOpen: false, config: null, editedConfig: null })
 
   useEffect(() => {
     loadAccounts()
@@ -182,6 +187,72 @@ export default function DeploymentPage() {
       configId: config.id,
       configName: getStrategyDisplayName(config.controller_name)
     })
+  }
+
+  const openEditConfig = (config: ControllerConfig) => {
+    setEditConfig({
+      isOpen: true,
+      config: config,
+      editedConfig: { ...config } // Create a copy for editing
+    })
+  }
+
+  const handleConfigFieldChange = (field: string, value: any) => {
+    if (!editConfig.editedConfig) return
+
+    setEditConfig(prev => ({
+      ...prev,
+      editedConfig: {
+        ...prev.editedConfig!,
+        [field]: value
+      }
+    }))
+  }
+
+  const saveConfigChanges = async () => {
+    if (!editConfig.editedConfig) return
+
+    try {
+      const response = await fetch(API_CONFIG.getEndpoint(`controllers/configs/${editConfig.editedConfig.id}`), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': API_CONFIG.getAuthHeader()
+        },
+        body: JSON.stringify(editConfig.editedConfig)
+      })
+
+      if (response.ok) {
+        // Update the config in the available configs list
+        setAvailableConfigs(prevConfigs =>
+          prevConfigs.map(config =>
+            config.id === editConfig.editedConfig!.id ? editConfig.editedConfig! : config
+          )
+        )
+
+        // Update selected configs if this config is selected
+        setSelectedConfigs(prevSelected =>
+          prevSelected.map(config =>
+            config.id === editConfig.editedConfig!.id ? editConfig.editedConfig! : config
+          )
+        )
+
+        setDeploymentStatus({
+          type: 'success',
+          message: `Configuration "${editConfig.editedConfig.id}" updated successfully`
+        })
+
+        setEditConfig({ isOpen: false, config: null, editedConfig: null })
+      } else {
+        throw new Error('Failed to update config')
+      }
+    } catch (error) {
+      console.error('Failed to update config:', error)
+      setDeploymentStatus({
+        type: 'error',
+        message: `Failed to update configuration "${editConfig.editedConfig.id}"`
+      })
+    }
   }
 
   const calculateTotalCapital = () => {
@@ -485,6 +556,17 @@ export default function DeploymentPage() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
+                            openEditConfig(config)
+                          }}
+                          className="p-1 text-secondary hover:bg-secondary/10 rounded transition-colors"
+                          title="Edit Config"
+                        >
+                          <Edit size={16} />
+                        </button>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
                             openDeleteConfirmation(config)
                           }}
                           className="p-1 text-danger hover:bg-danger/10 rounded transition-colors"
@@ -548,6 +630,192 @@ export default function DeploymentPage() {
               >
                 <Trash2 size={16} />
                 <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Config Modal */}
+      {editConfig.isOpen && editConfig.editedConfig && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-dark-200 rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-light">Edit Controller Configuration</h3>
+              <button
+                onClick={() => setEditConfig({ isOpen: false, config: null, editedConfig: null })}
+                className="text-gray-400 hover:text-light"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Config Info */}
+              <div className="mb-4 p-3 bg-dark-300 rounded-lg">
+                <p className="font-medium text-light">{getStrategyDisplayName(editConfig.editedConfig.controller_name)}</p>
+                <p className="text-sm text-gray-400">ID: {editConfig.editedConfig.id}</p>
+              </div>
+
+              {/* Editable Fields */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Trading Pair */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Trading Pair
+                  </label>
+                  <input
+                    type="text"
+                    value={editConfig.editedConfig.trading_pair || ''}
+                    onChange={(e) => handleConfigFieldChange('trading_pair', e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+
+                {/* Direction */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Direction
+                  </label>
+                  <select
+                    value={editConfig.editedConfig.direction_buy ? 'true' : 'false'}
+                    onChange={(e) => handleConfigFieldChange('direction_buy', e.target.value === 'true')}
+                    className="w-full"
+                  >
+                    <option value="true">Buy (Long)</option>
+                    <option value="false">Sell (Short)</option>
+                  </select>
+                </div>
+
+                {/* Entry Price */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Entry Price
+                  </label>
+                  <input
+                    type="number"
+                    value={editConfig.editedConfig.entry_price || 0}
+                    onChange={(e) => handleConfigFieldChange('entry_price', parseFloat(e.target.value) || 0)}
+                    step="0.01"
+                    className="w-full"
+                  />
+                </div>
+
+                {/* Level Number */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Number of Levels
+                  </label>
+                  <input
+                    type="number"
+                    value={editConfig.editedConfig.level_number || 0}
+                    onChange={(e) => handleConfigFieldChange('level_number', parseInt(e.target.value) || 0)}
+                    min="1"
+                    max="20"
+                    className="w-full"
+                  />
+                </div>
+
+                {/* Level Percentage */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Level Percentage (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={(editConfig.editedConfig.level_pct || 0) * 100}
+                    onChange={(e) => handleConfigFieldChange('level_pct', (parseFloat(e.target.value) || 0) / 100)}
+                    step="0.1"
+                    min="0.1"
+                    max="10"
+                    className="w-full"
+                  />
+                </div>
+
+                {/* Level Size */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Level Size (Quote Asset)
+                  </label>
+                  <input
+                    type="number"
+                    value={editConfig.editedConfig.level_size || 0}
+                    onChange={(e) => handleConfigFieldChange('level_size', parseFloat(e.target.value) || 0)}
+                    step="10"
+                    className="w-full"
+                  />
+                </div>
+
+                {/* Time Limit */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Time Limit (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    value={editConfig.editedConfig.time_limit || 0}
+                    onChange={(e) => handleConfigFieldChange('time_limit', parseInt(e.target.value) || 0)}
+                    min="1"
+                    max="168"
+                    className="w-full"
+                  />
+                </div>
+
+                {/* Connector Name */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Connector
+                  </label>
+                  <input
+                    type="text"
+                    value={editConfig.editedConfig.connector_name || ''}
+                    onChange={(e) => handleConfigFieldChange('connector_name', e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Preview Calculation */}
+              {editConfig.editedConfig.level_size && editConfig.editedConfig.level_number && (
+                <div className="mt-6 p-4 bg-dark-300 rounded-lg">
+                  <h4 className="font-semibold mb-3 text-primary">Updated Configuration Preview</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                    <div>
+                      <span className="text-gray-400">Total Capital:</span>
+                      <span className="ml-2 text-light font-medium">
+                        ${(editConfig.editedConfig.level_size * editConfig.editedConfig.level_number).toLocaleString()}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400">Direction:</span>
+                      <span className="ml-2 text-light font-medium">
+                        {editConfig.editedConfig.direction_buy ? 'Long' : 'Short'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400">Strategy:</span>
+                      <span className="ml-2 text-light font-medium">
+                        {getStrategyDisplayName(editConfig.editedConfig.controller_name)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end space-x-3 mt-6">
+              <button
+                onClick={() => setEditConfig({ isOpen: false, config: null, editedConfig: null })}
+                className="px-4 py-2 text-gray-300 border border-gray-600 rounded hover:bg-gray-600 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveConfigChanges}
+                className="px-4 py-2 bg-primary text-white rounded hover:bg-green-600 transition-colors flex items-center space-x-2"
+              >
+                <Settings size={16} />
+                <span>Save Changes</span>
               </button>
             </div>
           </div>
