@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings } from 'lucide-react'
+import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings, X } from 'lucide-react'
 import { DeploymentConfig, ControllerConfig } from '@/types'
 import { API_CONFIG } from '@/lib/config'
 
@@ -26,6 +26,11 @@ export default function DeploymentPage() {
     type: 'success' | 'error' | null;
     message: string;
   }>({ type: null, message: '' })
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+    isOpen: boolean;
+    configId: string;
+    configName: string;
+  }>({ isOpen: false, configId: '', configName: '' })
 
   useEffect(() => {
     loadAccounts()
@@ -106,7 +111,17 @@ export default function DeploymentPage() {
   }
 
   const handleConfigSelect = (config: ControllerConfig) => {
-    if (!selectedConfigs.find(c => c.id === config.id)) {
+    const isSelected = selectedConfigs.find(c => c.id === config.id)
+
+    if (isSelected) {
+      // Deselect the config
+      setSelectedConfigs(selectedConfigs.filter(c => c.id !== config.id))
+      setDeploymentConfig(prev => ({
+        ...prev,
+        controller_configs: prev.controller_configs.filter(c => c !== `${config.id}.yml`)
+      }))
+    } else {
+      // Select the config
       setSelectedConfigs([...selectedConfigs, config])
       setDeploymentConfig(prev => ({
         ...prev,
@@ -121,6 +136,52 @@ export default function DeploymentPage() {
       ...prev,
       controller_configs: prev.controller_configs.filter(c => c !== `${configId}.yml`)
     }))
+  }
+
+  const handleDeleteConfig = async (configId: string) => {
+    try {
+      const response = await fetch(API_CONFIG.getEndpoint(`controllers/configs/${configId}`), {
+        method: 'DELETE',
+        headers: {
+          'Authorization': API_CONFIG.getAuthHeader()
+        }
+      })
+
+      if (response.ok) {
+        // Remove from available configs
+        setAvailableConfigs(prevConfigs => prevConfigs.filter(c => c.id !== configId))
+
+        // Remove from selected configs if it was selected
+        setSelectedConfigs(prevSelected => prevSelected.filter(c => c.id !== configId))
+        setDeploymentConfig(prev => ({
+          ...prev,
+          controller_configs: prev.controller_configs.filter(c => c !== `${configId}.yml`)
+        }))
+
+        setDeploymentStatus({
+          type: 'success',
+          message: `Controller config "${configId}" deleted successfully`
+        })
+      } else {
+        throw new Error('Failed to delete config')
+      }
+    } catch (error) {
+      console.error('Failed to delete config:', error)
+      setDeploymentStatus({
+        type: 'error',
+        message: `Failed to delete config "${configId}"`
+      })
+    } finally {
+      setDeleteConfirmation({ isOpen: false, configId: '', configName: '' })
+    }
+  }
+
+  const openDeleteConfirmation = (config: ControllerConfig) => {
+    setDeleteConfirmation({
+      isOpen: true,
+      configId: config.id,
+      configName: getStrategyDisplayName(config.controller_name)
+    })
   }
 
   const calculateTotalCapital = () => {
@@ -402,7 +463,7 @@ export default function DeploymentPage() {
                         ? 'border-primary bg-primary/5'
                         : 'border-dark-400 hover:border-secondary'
                     }`}
-                    onClick={() => !isSelected && handleConfigSelect(config)}
+                    onClick={() => handleConfigSelect(config)}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
@@ -420,11 +481,24 @@ export default function DeploymentPage() {
                         </div>
                       </div>
 
-                      {isSelected ? (
-                        <CheckCircle className="text-primary" size={20} />
-                      ) : (
-                        <div className="w-5 h-5 border-2 border-gray-400 rounded"></div>
-                      )}
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openDeleteConfirmation(config)
+                          }}
+                          className="p-1 text-danger hover:bg-danger/10 rounded transition-colors"
+                          title="Delete Config"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+
+                        {isSelected ? (
+                          <CheckCircle className="text-primary" size={20} />
+                        ) : (
+                          <div className="w-5 h-5 border-2 border-gray-400 rounded"></div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )
@@ -433,6 +507,52 @@ export default function DeploymentPage() {
           )}
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmation.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-dark-200 rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-semibold text-light">Confirm Deletion</h3>
+              <button
+                onClick={() => setDeleteConfirmation({ isOpen: false, configId: '', configName: '' })}
+                className="text-gray-400 hover:text-light"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="mb-6">
+              <p className="text-gray-300">
+                Are you sure you want to delete this controller configuration?
+              </p>
+              <div className="mt-3 p-3 bg-dark-300 rounded-lg">
+                <p className="font-medium text-light">{deleteConfirmation.configName}</p>
+                <p className="text-sm text-gray-400">ID: {deleteConfirmation.configId}</p>
+              </div>
+              <p className="text-sm text-warning mt-3">
+                ⚠️ This action cannot be undone. The configuration file will be permanently deleted.
+              </p>
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => setDeleteConfirmation({ isOpen: false, configId: '', configName: '' })}
+                className="px-4 py-2 text-gray-300 border border-gray-600 rounded hover:bg-gray-600 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDeleteConfig(deleteConfirmation.configId)}
+                className="px-4 py-2 bg-danger text-white rounded hover:bg-red-600 transition-colors flex items-center space-x-2"
+              >
+                <Trash2 size={16} />
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
