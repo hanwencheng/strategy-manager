@@ -18,6 +18,7 @@ export default function DeploymentPage() {
     account_name: '',
     controller_configs: []
   })
+  const [instanceCounter, setInstanceCounter] = useState(1)
 
   const [selectedAccounts, setSelectedAccounts] = useState<Set<string>>(new Set())
 
@@ -49,7 +50,16 @@ export default function DeploymentPage() {
   useEffect(() => {
     loadAccounts()
     loadControllerConfigs()
+    generateDefaultInstanceName()
   }, [])
+
+  const generateDefaultInstanceName = () => {
+    const defaultName = `instance-${instanceCounter}`
+    setDeploymentConfig(prev => ({
+      ...prev,
+      instance_name: defaultName
+    }))
+  }
 
   const loadAccounts = async () => {
     try {
@@ -361,12 +371,20 @@ export default function DeploymentPage() {
   }
 
   const handleDeploy = async () => {
-    if (!deploymentConfig.instance_name || !deploymentConfig.account_name || selectedConfigs.length === 0) {
+    // Use default instance name if field is empty
+    const instanceName = deploymentConfig.instance_name.trim() || `instance-${instanceCounter}`
+
+    if (!deploymentConfig.account_name || selectedConfigs.length === 0) {
       setDeploymentStatus({
         type: 'error',
-        message: 'Please fill in all required fields and select at least one controller config'
+        message: 'Please select an account and at least one controller config'
       })
       return
+    }
+
+    // Update the instance name if it was empty
+    if (!deploymentConfig.instance_name.trim()) {
+      setDeploymentConfig(prev => ({ ...prev, instance_name: instanceName }))
     }
 
     setIsDeploying(true)
@@ -375,7 +393,7 @@ export default function DeploymentPage() {
     try {
       // Deploy the bot using V2 controllers endpoint
       const deploymentData = {
-        instance_name: deploymentConfig.instance_name,
+        instance_name: instanceName,
         credentials_profile: deploymentConfig.account_name,
         controllers_config: deploymentConfig.controller_configs.map(config =>
           config.endsWith('.yml') ? config.slice(0, -4) : config
@@ -402,12 +420,14 @@ export default function DeploymentPage() {
 
       setDeploymentStatus({
         type: 'success',
-        message: `Bot instance "${deploymentConfig.instance_name}" deployed successfully!`
+        message: `Bot instance "${instanceName}" deployed successfully!`
       })
 
-      // Reset form
+      // Reset form and increment counter for next instance
+      setInstanceCounter(prev => prev + 1)
+      const nextInstanceName = `instance-${instanceCounter + 1}`
       setDeploymentConfig({
-        instance_name: '',
+        instance_name: nextInstanceName,
         account_name: '',
         controller_configs: []
       })
@@ -461,7 +481,7 @@ export default function DeploymentPage() {
         </div>
         <button
           onClick={handleDeploy}
-          disabled={!deploymentConfig.instance_name || !deploymentConfig.account_name || selectedConfigs.length === 0 || isDeploying}
+          disabled={!deploymentConfig.account_name || selectedConfigs.length === 0 || isDeploying}
           className="btn-primary flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isDeploying ? (
@@ -509,7 +529,7 @@ export default function DeploymentPage() {
                   type="text"
                   value={deploymentConfig.instance_name}
                   onChange={(e) => setDeploymentConfig(prev => ({ ...prev, instance_name: e.target.value }))}
-                  placeholder="my-trading-instance"
+                  placeholder={`instance-${instanceCounter} (auto-generated)`}
                   className="w-full"
                 />
               </div>
