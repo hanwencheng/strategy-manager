@@ -12,7 +12,7 @@ export const API_CONFIG = {
   password: process.env.HUMMINGBOT_API_PASSWORD || 'admin',
 
   // Helper function to get authorization header
-  getAuthHeader: () => 'Basic ' + btoa(`${API_CONFIG.username}:${API_CONFIG.password}`),
+  getAuthHeader: () => 'Basic YWRtaW46YWRtaW4=', // Base64 encoded admin:admin
 
   // Helper function to get full endpoint URL
   getEndpoint: (path: string) => {

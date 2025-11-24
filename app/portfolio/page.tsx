@@ -30,12 +30,26 @@ interface Position {
   unrealized_pnl: number;
 }
 
+interface Order {
+  order_id: string;
+  trading_pair: string;
+  side: 'buy' | 'sell';
+  order_type: 'limit' | 'market';
+  amount: number;
+  price?: number;
+  filled_amount: number;
+  remaining_amount: number;
+  status: string;
+  created_at: string;
+}
+
 interface AccountPortfolio {
   account_name: string;
   connector_name: string;
   status: 'active' | 'warning' | 'error';
   balances: Balance[];
   positions: Position[];
+  orders: Order[];
   total_usd_value: number;
   has_credentials: boolean;
 }
@@ -63,8 +77,52 @@ export default function PortfolioPage() {
       })
 
       if (accountsResponse.ok) {
-        const accountsData = await accountsResponse.json()
-        const accountsList = accountsData.data || []
+        const accountNames = await accountsResponse.json()
+
+        // Get credentials for each account to build account list
+        const accountsList: Account[] = []
+        for (const accountName of accountNames) {
+          try {
+            const credentialsResponse = await fetch(
+              API_CONFIG.getEndpoint(`accounts/${accountName}/credentials`),
+              {
+                headers: {
+                  'Authorization': API_CONFIG.getAuthHeader()
+                }
+              }
+            )
+
+            if (credentialsResponse.ok) {
+              const credentials = await credentialsResponse.json()
+              // Create account objects for each connector
+              credentials.forEach((connector: string) => {
+                accountsList.push({
+                  name: accountName,
+                  connector: connector,
+                  status: 'active',
+                  has_credentials: true
+                })
+              })
+            } else {
+              // Account exists but has no credentials
+              accountsList.push({
+                name: accountName,
+                connector: 'none',
+                status: 'error',
+                has_credentials: false
+              })
+            }
+          } catch (error) {
+            console.error(`Failed to load credentials for ${accountName}:`, error)
+            accountsList.push({
+              name: accountName,
+              connector: 'none',
+              status: 'error',
+              has_credentials: false
+            })
+          }
+        }
+
         setAccounts(accountsList)
 
         // Load portfolio state for all accounts
@@ -80,7 +138,7 @@ export default function PortfolioPage() {
         if (portfolioResponse.ok) {
           const portfolioData = await portfolioResponse.json()
 
-          // Load positions for accounts with credentials
+          // Load positions from hummingbot API
           const positionsResponse = await fetch(API_CONFIG.getEndpoint('trading/positions'), {
             method: 'POST',
             headers: {
@@ -96,30 +154,93 @@ export default function PortfolioPage() {
             positionsData = positions.data || []
           }
 
+          // Load orders directly from Hyperliquid API for accounts with credentials
+          let allOrdersData = []
+          for (const account of accountsList) {
+            if (account.connector === 'hyperliquid_perpetual') {
+              try {
+                const credentialsResponse = await fetch(
+                  API_CONFIG.getEndpoint(`accounts/${account.name}/credentials/hyperliquid_perpetual`),
+                  {
+                    headers: {
+                      'Authorization': API_CONFIG.getAuthHeader()
+                    }
+                  }
+                )
+
+                if (credentialsResponse.ok) {
+                  const credentials = await credentialsResponse.json()
+                  const address = credentials.hyperliquid_perpetual_api_key
+
+                  if (address) {
+                    // Fetch orders from Hyperliquid API
+                    const hyperliquidResponse = await fetch('https://api.hyperliquid.xyz/info', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                      },
+                      body: JSON.stringify({
+                        type: 'openOrders',
+                        user: address
+                      })
+                    })
+
+                    if (hyperliquidResponse.ok) {
+                      const hyperliquidOrders = await hyperliquidResponse.json()
+                      // Convert Hyperliquid format to our format
+                      const convertedOrders = hyperliquidOrders.map((order: any) => ({
+                        account_name: account.name,
+                        connector_name: account.connector,
+                        order_id: order.oid.toString(),
+                        trading_pair: `${order.coin}-USD`,
+                        trade_type: order.side === 'A' ? 'SELL' : 'BUY', // A = Ask (Sell), B = Bid (Buy)
+                        order_type: 'LIMIT',
+                        amount: parseFloat(order.sz),
+                        price: parseFloat(order.limitPx),
+                        filled_amount: parseFloat(order.origSz) - parseFloat(order.sz),
+                        status: 'OPEN',
+                        timestamp: new Date(order.timestamp).toISOString()
+                      }))
+                      allOrdersData.push(...convertedOrders)
+                    }
+
+                    // Small delay to respect rate limits
+                    await new Promise(resolve => setTimeout(resolve, 200))
+                  }
+                }
+              } catch (error) {
+                console.error(`Failed to fetch orders for ${account.name}:`, error)
+              }
+            }
+          }
+
           // Combine data and create portfolio objects
           const portfoliosList: AccountPortfolio[] = []
 
-          // Group balances by account
+          // Parse portfolio data which comes in format: {account_name: {connector_name: [balances...]}}
           const balancesByAccount: Record<string, Balance[]> = {}
           const totalsByAccount: Record<string, number> = {}
 
-          if (portfolioData.balances) {
-            portfolioData.balances.forEach((balance: any) => {
-              const key = `${balance.account_name}-${balance.connector_name}`
-              if (!balancesByAccount[key]) {
-                balancesByAccount[key] = []
-                totalsByAccount[key] = 0
+          Object.entries(portfolioData).forEach(([accountName, accountData]: [string, any]) => {
+            Object.entries(accountData).forEach(([connectorName, balances]: [string, any]) => {
+              const key = `${accountName}-${connectorName}`
+              balancesByAccount[key] = []
+              totalsByAccount[key] = 0
+
+              if (Array.isArray(balances)) {
+                balances.forEach((balance: any) => {
+                  balancesByAccount[key].push({
+                    token: balance.token,
+                    total: balance.units || 0,
+                    available: balance.available_units || 0,
+                    locked: (balance.units || 0) - (balance.available_units || 0),
+                    usd_value: balance.value || 0
+                  })
+                  totalsByAccount[key] += balance.value || 0
+                })
               }
-              balancesByAccount[key].push({
-                token: balance.token,
-                total: balance.total,
-                available: balance.available,
-                locked: balance.locked,
-                usd_value: balance.usd_value
-              })
-              totalsByAccount[key] += balance.usd_value
             })
-          }
+          })
 
           // Group positions by account
           const positionsByAccount: Record<string, Position[]> = {}
@@ -140,8 +261,29 @@ export default function PortfolioPage() {
             })
           })
 
+          // Group orders by account
+          const ordersByAccount: Record<string, Order[]> = {}
+          allOrdersData.forEach((order: any) => {
+            const key = `${order.account_name}-${order.connector_name}`
+            if (!ordersByAccount[key]) {
+              ordersByAccount[key] = []
+            }
+            ordersByAccount[key].push({
+              order_id: order.order_id,
+              trading_pair: order.trading_pair,
+              side: order.trade_type?.toLowerCase() || 'unknown',
+              order_type: order.order_type?.toLowerCase() || 'limit',
+              amount: order.amount || 0,
+              price: order.price,
+              filled_amount: order.filled_amount || 0,
+              remaining_amount: (order.amount || 0) - (order.filled_amount || 0),
+              status: order.status?.toLowerCase() || 'unknown',
+              created_at: order.timestamp
+            })
+          })
+
           // Create portfolio entries for all accounts
-          accountsList.forEach((account: any) => {
+          accountsList.forEach((account: Account) => {
             const key = `${account.name}-${account.connector}`
             portfoliosList.push({
               account_name: account.name,
@@ -149,8 +291,9 @@ export default function PortfolioPage() {
               status: account.status,
               balances: balancesByAccount[key] || [],
               positions: positionsByAccount[key] || [],
+              orders: ordersByAccount[key] || [],
               total_usd_value: totalsByAccount[key] || 0,
-              has_credentials: account.status !== 'error' && (balancesByAccount[key]?.length > 0 || false)
+              has_credentials: account.has_credentials
             })
           })
 
@@ -190,13 +333,15 @@ export default function PortfolioPage() {
     }
   }
 
-  const formatValue = (value: number, showValue: boolean = true) => {
+  const formatValue = (value: number | undefined | null, showValue: boolean = true) => {
     if (!showValue) return '****'
+    if (value == null || isNaN(value)) return '0.00'
     return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   }
 
-  const formatToken = (amount: number, showValue: boolean = true) => {
+  const formatToken = (amount: number | undefined | null, showValue: boolean = true) => {
     if (!showValue) return '****'
+    if (amount == null || isNaN(amount)) return '0.000000'
     return amount.toLocaleString(undefined, { minimumFractionDigits: 6, maximumFractionDigits: 6 })
   }
 
@@ -219,6 +364,10 @@ export default function PortfolioPage() {
 
   const getActiveAccountsCount = () => {
     return portfolios.filter(p => p.has_credentials && p.status === 'active').length
+  }
+
+  const getTotalActiveOrders = () => {
+    return portfolios.reduce((total, portfolio) => total + portfolio.orders.length, 0)
   }
 
   if (loading) {
@@ -299,10 +448,10 @@ export default function PortfolioPage() {
         <div className="card">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-400">Total Accounts</p>
-              <p className="text-2xl font-bold text-light">{portfolios.length}</p>
+              <p className="text-sm text-gray-400">Active Orders</p>
+              <p className="text-2xl font-bold text-light">{getTotalActiveOrders()}</p>
             </div>
-            <Wallet className="text-accent" size={24} />
+            <Activity className="text-warning" size={24} />
           </div>
         </div>
       </div>
@@ -484,10 +633,94 @@ export default function PortfolioPage() {
                 </div>
               )}
 
+              {/* Active Orders */}
+              {portfolio.orders.length > 0 && (
+                <div className="mt-6">
+                  <h4 className="text-lg font-semibold mb-4 flex items-center">
+                    <Activity className="mr-2 text-warning" size={18} />
+                    Active Orders ({portfolio.orders.length})
+                  </h4>
+                  <div className="overflow-x-auto">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Trading Pair</th>
+                          <th>Side</th>
+                          <th>Type</th>
+                          <th>Amount</th>
+                          <th>Price</th>
+                          <th>Filled</th>
+                          <th>Remaining</th>
+                          <th>Status</th>
+                          <th>Created</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {portfolio.orders.map((order, index) => (
+                          <tr key={order.order_id || index}>
+                            <td>
+                              <span className="font-medium text-light">{order.trading_pair}</span>
+                            </td>
+                            <td>
+                              <span className={`uppercase font-medium ${
+                                order.side === 'buy' ? 'text-primary' : 'text-danger'
+                              }`}>
+                                {order.side}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="text-gray-300 uppercase text-xs">
+                                {order.order_type}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="text-light">
+                                {formatToken(order.amount, showValues)}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="text-light">
+                                {order.price ? `$${formatValue(order.price, showValues)}` : 'Market'}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="text-primary">
+                                {formatToken(order.filled_amount, showValues)}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="text-warning">
+                                {formatToken(order.remaining_amount, showValues)}
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`text-xs px-2 py-1 rounded uppercase ${
+                                order.status === 'active' || order.status === 'open'
+                                  ? 'bg-primary/20 text-primary'
+                                  : order.status === 'cancelled'
+                                  ? 'bg-danger/20 text-danger'
+                                  : 'bg-gray-600 text-gray-300'
+                              }`}>
+                                {order.status}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="text-gray-400 text-xs">
+                                {order.created_at ? new Date(order.created_at).toLocaleString() : 'N/A'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {/* Empty State */}
-              {portfolio.has_credentials && portfolio.balances.length === 0 && portfolio.positions.length === 0 && (
+              {portfolio.has_credentials && portfolio.balances.length === 0 && portfolio.positions.length === 0 && portfolio.orders.length === 0 && (
                 <div className="text-center py-8 text-gray-400">
-                  <p>No balances or positions found for this account</p>
+                  <p>No balances, positions, or orders found for this account</p>
                 </div>
               )}
             </div>
