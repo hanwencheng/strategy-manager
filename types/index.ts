@@ -1,12 +1,12 @@
 // Strategy Configuration Types
 export interface StrategyGroupConfig {
-  ticker: string;
   direction_buy: boolean;
   entry_price: number;
   level_number: number;
   level_pct: number;
   level_size: number;
   time_limit: number;
+  leverage: number;
 }
 
 export interface ControllerConfig {
@@ -16,13 +16,13 @@ export interface ControllerConfig {
   candles_config: any[];
   connector_name: string;
   trading_pair: string;
-  ticker: string;
   direction_buy: boolean;
   entry_price: number;
   level_number: number;
   level_pct: number;
   level_size: number;
   time_limit: number;
+  leverage: number;
 }
 
 // Deployment Types

@@ -9,6 +9,7 @@ interface Account {
   name: string;
   connector: string;
   status: 'active' | 'warning' | 'error';
+  apiKey?: string;
 }
 
 export default function DeploymentPage() {
@@ -17,6 +18,8 @@ export default function DeploymentPage() {
     account_name: '',
     controller_configs: []
   })
+
+  const [selectedAccounts, setSelectedAccounts] = useState<Set<string>>(new Set())
 
   const [accounts, setAccounts] = useState<Account[]>([])
   const [availableConfigs, setAvailableConfigs] = useState<ControllerConfig[]>([])
@@ -36,6 +39,12 @@ export default function DeploymentPage() {
     config: ControllerConfig | null;
     editedConfig: ControllerConfig | null;
   }>({ isOpen: false, config: null, editedConfig: null })
+  const [viewCredentials, setViewCredentials] = useState<{
+    isOpen: boolean;
+    accountName: string;
+    connectorName: string;
+    credentials: any;
+  }>({ isOpen: false, accountName: '', connectorName: '', credentials: null })
 
   useEffect(() => {
     loadAccounts()
@@ -66,12 +75,52 @@ export default function DeploymentPage() {
 
             if (credentialsResponse.ok) {
               const credentials = await credentialsResponse.json() as string[]
-              // Create account objects for each connector
-              return credentials.map(connector => ({
-                name: accountName,
-                connector: connector,
-                status: 'active' as const
-              }))
+              // Create account objects for each connector and fetch API key
+              const connectorPromises = credentials.map(async (connector) => {
+                try {
+                  // Fetch credentials details to get API key
+                  const credDetailsResponse = await fetch(
+                    API_CONFIG.getEndpoint(`accounts/${accountName}/credentials/${connector}`),
+                    {
+                      headers: {
+                        'Authorization': API_CONFIG.getAuthHeader()
+                      }
+                    }
+                  )
+
+                  let apiKey = ''
+                  if (credDetailsResponse.ok) {
+                    const credDetails = await credDetailsResponse.json()
+                    // Find API key field (not secret)
+                    const keyField = Object.keys(credDetails).find(key =>
+                      key.toLowerCase().includes('key') && !key.toLowerCase().includes('secret')
+                    )
+                    if (keyField && credDetails[keyField]) {
+                      apiKey = credDetails[keyField]
+                      // Show only last 8 characters for security
+                      if (apiKey.length > 8) {
+                        apiKey = '...' + apiKey.slice(-8)
+                      }
+                    }
+                  }
+
+                  return {
+                    name: accountName,
+                    connector: connector,
+                    status: 'active' as const,
+                    apiKey
+                  }
+                } catch (error) {
+                  console.error(`Failed to load API key for ${accountName}/${connector}:`, error)
+                  return {
+                    name: accountName,
+                    connector: connector,
+                    status: 'active' as const
+                  }
+                }
+              })
+
+              return Promise.all(connectorPromises)
             } else {
               // Account exists but has no credentials
               return [{
@@ -141,6 +190,25 @@ export default function DeploymentPage() {
       ...prev,
       controller_configs: prev.controller_configs.filter(c => c !== `${configId}.yml`)
     }))
+  }
+
+  const handleAccountToggle = (accountName: string) => {
+    // Single selection behavior - clear previous selection and select new one
+    if (selectedAccounts.has(accountName)) {
+      // If clicking the already selected account, deselect it
+      setSelectedAccounts(new Set())
+      setDeploymentConfig(prevConfig => ({
+        ...prevConfig,
+        account_name: ''
+      }))
+    } else {
+      // Select this account and clear all others
+      setSelectedAccounts(new Set([accountName]))
+      setDeploymentConfig(prevConfig => ({
+        ...prevConfig,
+        account_name: accountName
+      }))
+    }
   }
 
   const handleDeleteConfig = async (configId: string) => {
@@ -255,6 +323,37 @@ export default function DeploymentPage() {
     }
   }
 
+  const viewAccountCredentials = async (accountName: string, connectorName: string) => {
+    try {
+      const response = await fetch(API_CONFIG.getEndpoint(`accounts/${accountName}/credentials/${connectorName}`), {
+        headers: {
+          'Authorization': API_CONFIG.getAuthHeader()
+        }
+      })
+
+      if (response.ok) {
+        const credentials = await response.json()
+        setViewCredentials({
+          isOpen: true,
+          accountName,
+          connectorName,
+          credentials
+        })
+      } else {
+        setDeploymentStatus({
+          type: 'error',
+          message: `Failed to load credentials for ${connectorName} in ${accountName}`
+        })
+      }
+    } catch (error) {
+      console.error('Failed to load credentials:', error)
+      setDeploymentStatus({
+        type: 'error',
+        message: `Error loading credentials for ${connectorName} in ${accountName}`
+      })
+    }
+  }
+
   const calculateTotalCapital = () => {
     return selectedConfigs.reduce((total, config) => {
       return total + (config.level_size * config.level_number)
@@ -274,38 +373,17 @@ export default function DeploymentPage() {
     setDeploymentStatus({ type: null, message: '' })
 
     try {
-      // First, create a script config
-      const scriptConfigName = `${deploymentConfig.instance_name}_script_${Date.now()}`
-      const scriptConfigData = {
-        script_file_name: 'v2_with_controllers.py',
-        candles_config: [],
-        markets: {},
-        controllers_config: deploymentConfig.controller_configs
-      }
-
-      const scriptResponse = await fetch(API_CONFIG.getEndpoint(`scripts/configs/${scriptConfigName}`), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': API_CONFIG.getAuthHeader()
-        },
-        body: JSON.stringify(scriptConfigData)
-      })
-
-      if (!scriptResponse.ok) {
-        throw new Error('Failed to create script config')
-      }
-
-      // Then deploy the bot
+      // Deploy the bot using V2 controllers endpoint
       const deploymentData = {
-        bot_name: deploymentConfig.instance_name,
-        script: 'v2_with_controllers.py',
-        script_config: `${scriptConfigName}.yml`,
-        account_name: deploymentConfig.account_name,
-        headless: true
+        instance_name: deploymentConfig.instance_name,
+        credentials_profile: deploymentConfig.account_name,
+        controllers_config: deploymentConfig.controller_configs.map(config =>
+          config.endsWith('.yml') ? config.slice(0, -4) : config
+        ),
+        image: "hummingbot/hummingbot:latest"
       }
 
-      const deployResponse = await fetch(API_CONFIG.getEndpoint('bot-orchestration/deploy-v2-script'), {
+      const deployResponse = await fetch(API_CONFIG.getEndpoint('bot-orchestration/deploy-v2-controllers'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -315,7 +393,9 @@ export default function DeploymentPage() {
       })
 
       if (!deployResponse.ok) {
-        throw new Error('Failed to deploy bot instance')
+        const errorText = await deployResponse.text()
+        console.error('Deploy response error:', errorText)
+        throw new Error(`Failed to deploy bot instance: ${deployResponse.status} ${errorText}`)
       }
 
       const result = await deployResponse.json()
@@ -334,9 +414,16 @@ export default function DeploymentPage() {
       setSelectedConfigs([])
 
     } catch (error) {
+      console.error('Deployment error:', error)
+
+      let errorMessage = 'Deployment failed'
+      if (error instanceof Error) {
+        errorMessage = error.message
+      }
+
       setDeploymentStatus({
         type: 'error',
-        message: error instanceof Error ? error.message : 'Deployment failed'
+        message: errorMessage
       })
     } finally {
       setIsDeploying(false)
@@ -446,23 +533,88 @@ export default function DeploymentPage() {
               </div>
             </div>
 
-            {/* Account Status */}
+            {/* Account Selection */}
             {accounts.length > 0 && (
               <div className="mt-6">
-                <h3 className="text-sm font-medium text-gray-300 mb-3">Available Accounts</h3>
+                <h3 className="text-sm font-medium text-gray-300 mb-3">
+                  Available Accounts
+                  <span className="text-xs text-gray-500 ml-2">
+                    (Click to select/deselect)
+                  </span>
+                </h3>
                 <div className="space-y-2">
-                  {accounts.map((account) => (
-                    <div
-                      key={account.name}
-                      className="flex items-center justify-between p-3 bg-dark-300 rounded-lg"
-                    >
-                      <div>
-                        <span className="font-medium">{account.name}</span>
-                        <span className="text-gray-400 ml-2">({account.connector})</span>
+                  {/* Group accounts by name */}
+                  {Array.from(new Set(accounts.map(acc => acc.name))).map((accountName) => {
+                    const accountConnectors = accounts.filter(acc => acc.name === accountName)
+                    const isSelected = selectedAccounts.has(accountName)
+                    const isActiveAccount = deploymentConfig.account_name === accountName
+
+                    return (
+                      <div
+                        key={accountName}
+                        onClick={() => handleAccountToggle(accountName)}
+                        className={`cursor-pointer border rounded-lg p-3 transition-all ${
+                          isActiveAccount
+                            ? 'border-primary bg-primary/10'
+                            : isSelected
+                            ? 'border-secondary bg-secondary/10'
+                            : 'border-dark-400 hover:border-gray-500'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center space-x-2">
+                              <span className="font-medium">{accountName}</span>
+                              {isActiveAccount && (
+                                <span className="text-xs bg-primary text-white px-2 py-1 rounded">
+                                  Active for deployment
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-sm text-gray-400 mt-1 space-y-1">
+                              {accountConnectors.map(acc => (
+                                <div key={acc.connector} className="flex items-center justify-between">
+                                  <span>Connector: {acc.connector}</span>
+                                  {acc.apiKey && (
+                                    <span className="font-mono text-xs text-gray-500">Key: {acc.apiKey}</span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            {/* Show status for each connector with view button */}
+                            {accountConnectors.map((account, index) => (
+                              <div key={index} className="flex items-center space-x-1">
+                                {getAccountStatus(account)}
+                                <span className="text-xs text-gray-500">{account.connector}</span>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    viewAccountCredentials(account.name, account.connector)
+                                  }}
+                                  className="text-xs text-secondary hover:text-primary px-1"
+                                  title="View credentials"
+                                >
+                                  👁️
+                                </button>
+                              </div>
+                            ))}
+                            {/* Selection checkbox */}
+                            <div className={`w-5 h-5 border-2 rounded flex items-center justify-center ${
+                              isSelected || isActiveAccount
+                                ? 'border-primary bg-primary'
+                                : 'border-gray-400'
+                            }`}>
+                              {(isSelected || isActiveAccount) && (
+                                <div className="w-2 h-2 bg-dark-100 rounded"></div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                      {getAccountStatus(account)}
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )}
@@ -816,6 +968,76 @@ export default function DeploymentPage() {
               >
                 <Settings size={16} />
                 <span>Save Changes</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Credentials Modal */}
+      {viewCredentials.isOpen && viewCredentials.credentials && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-dark-200 rounded-lg p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-light">Account Credentials</h3>
+              <button
+                onClick={() => setViewCredentials({ isOpen: false, accountName: '', connectorName: '', credentials: null })}
+                className="text-gray-400 hover:text-light"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Account Info */}
+              <div className="p-3 bg-dark-300 rounded-lg">
+                <p className="font-medium text-light">{viewCredentials.accountName}</p>
+                <p className="text-sm text-gray-400">Connector: {viewCredentials.connectorName}</p>
+              </div>
+
+              {/* Credentials */}
+              <div>
+                <h4 className="font-medium text-gray-300 mb-3">Credential Details</h4>
+                <div className="space-y-3">
+                  {Object.entries(viewCredentials.credentials).map(([key, value]) => (
+                    <div key={key} className="space-y-1">
+                      <label className="block text-sm font-medium text-gray-400">
+                        {key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={value as string}
+                          readOnly
+                          className="w-full bg-dark-300 border border-dark-400 rounded px-3 py-2 text-sm font-mono"
+                        />
+                        <button
+                          onClick={() => navigator.clipboard.writeText(value as string)}
+                          className="absolute right-2 top-2 text-gray-400 hover:text-light"
+                          title="Copy to clipboard"
+                        >
+                          📋
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Warning */}
+              <div className="p-3 bg-warning/10 border border-warning rounded-lg">
+                <p className="text-warning text-sm">
+                  ⚠️ Keep these credentials secure. Never share them publicly.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end mt-6">
+              <button
+                onClick={() => setViewCredentials({ isOpen: false, accountName: '', connectorName: '', credentials: null })}
+                className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 transition-colors"
+              >
+                Close
               </button>
             </div>
           </div>

@@ -38,14 +38,16 @@ const strategyInfos: StrategyInfo[] = [
 
 export default function StrategyPage() {
   const [config, setConfig] = useState<StrategyGroupConfig>({
-    ticker: 'BTC-USDT',
     direction_buy: true,
     entry_price: 50000,
     level_number: 5,
     level_pct: 0.01,
     level_size: 100,
-    time_limit: 24
+    time_limit: 24,
+    leverage: 10
   })
+
+  const [tradingPair, setTradingPair] = useState('BTC-USD')
 
   const [selectedStrategies, setSelectedStrategies] = useState<Set<StrategyType>>(
     new Set(['strategy_dynamic_quick_stop'])
@@ -76,7 +78,7 @@ export default function StrategyPage() {
   const handleSave = async () => {
     setIsGenerating(true)
     try {
-      await generateControllerConfigs(config, Array.from(selectedStrategies))
+      await generateControllerConfigs(config, Array.from(selectedStrategies), tradingPair)
       setLastGenerated(new Date().toLocaleString())
     } catch (error) {
       console.error('Failed to generate configs:', error)
@@ -145,13 +147,28 @@ export default function StrategyPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Ticker Symbol
+                  Trading Pair
                 </label>
                 <input
                   type="text"
-                  value={config.ticker}
-                  onChange={(e) => handleConfigChange('ticker', e.target.value)}
-                  placeholder="BTC-USDT"
+                  value={tradingPair}
+                  onChange={(e) => setTradingPair(e.target.value)}
+                  placeholder="BTC-USD"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Leverage
+                </label>
+                <input
+                  type="number"
+                  value={config.leverage}
+                  onChange={(e) => handleConfigChange('leverage', parseInt(e.target.value) || 1)}
+                  placeholder="10"
+                  min="1"
+                  max="100"
                   className="w-full"
                 />
               </div>

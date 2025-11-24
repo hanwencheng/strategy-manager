@@ -11,7 +11,8 @@ const connectorMapping = {
 
 export async function generateControllerConfigs(
   baseConfig: StrategyGroupConfig,
-  strategies: StrategyType[]
+  strategies: StrategyType[],
+  trading_pair: string = 'BTC-USD'
 ) {
   const configs = strategies.map(strategy => {
     const configId = `${strategy}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
@@ -24,16 +25,16 @@ export async function generateControllerConfigs(
 
       // Trading pair configuration
       connector_name: connectorMapping[strategy],
-      trading_pair: baseConfig.ticker,
+      trading_pair: trading_pair,
 
       // Strategy parameters
-      ticker: baseConfig.ticker,
       direction_buy: baseConfig.direction_buy,
       entry_price: baseConfig.entry_price,
       level_number: baseConfig.level_number,
       level_pct: baseConfig.level_pct,
       level_size: baseConfig.level_size,
-      time_limit: baseConfig.time_limit
+      time_limit: baseConfig.time_limit,
+      leverage: baseConfig.leverage
     }
 
     return {
