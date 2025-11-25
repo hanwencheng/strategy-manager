@@ -1,6 +1,6 @@
-# Strategy Manager
+# Hummingbot Strategy Manager
 
-A Next.js frontend application for managing Hummingbot trading strategies, deployments, and portfolio monitoring.
+A Next.js web application for managing Hummingbot trading strategies with dynamic API configuration and real-time monitoring.
 
 ## Overview
 
@@ -153,14 +153,14 @@ The application is configured to connect to `http://localhost:8000` by default.
 
 #### Remote API Configuration
 
-If your Hummingbot API is hosted remotely (e.g., `http://18.136.61.123:8000`), you can easily switch by updating the configuration:
+If your Hummingbot API is hosted remotely (e.g., `http://your-server:8000`), you can easily switch by updating the configuration:
 
 **Method 1: Environment Variables (Recommended)**
 
 1. Create a `.env.local` file in the project root:
 ```bash
 # .env.local
-NEXT_PUBLIC_HUMMINGBOT_API_URL=http://18.136.61.123:8000
+NEXT_PUBLIC_HUMMINGBOT_API_URL=http://your-server:8000
 HUMMINGBOT_API_USERNAME=admin
 HUMMINGBOT_API_PASSWORD=admin
 ```
@@ -175,7 +175,7 @@ npm run dev
 Edit `/lib/config.ts` directly:
 ```typescript
 export const API_CONFIG = {
-  baseUrl: 'http://18.136.61.123:8000',  // Change this line
+  baseUrl: 'http://your-server:8000',  // Change this line
   username: 'admin',
   password: 'admin',
   // ... rest remains the same
@@ -263,7 +263,7 @@ The application uses a centralized configuration system:
 
 When connecting to a remote API:
 
-1. **HTTPS**: Use HTTPS in production (`https://18.136.61.123:8000`)
+1. **HTTPS**: Use HTTPS in production (`https://your-domain.com:8000`)
 2. **Firewall**: Ensure the remote server allows connections on port 8000
 3. **Authentication**: Use strong credentials (change from default admin:admin)
 4. **VPN**: Consider using a VPN for additional security
@@ -275,10 +275,10 @@ Test your remote API connection:
 
 ```bash
 # Test API accessibility
-curl -u admin:admin http://18.136.61.123:8000/accounts/
+curl -u admin:admin http://your-server:8000/accounts/
 
 # Test from browser console (check CORS)
-fetch('http://18.136.61.123:8000/accounts/', {
+fetch('http://your-server:8000/accounts/', {
   headers: { 'Authorization': 'Basic ' + btoa('admin:admin') }
 })
 ```

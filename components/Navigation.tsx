@@ -4,19 +4,24 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Settings,
   Rocket,
   Activity,
   Wallet,
+  Users,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  BarChart3,
+  Cog
 } from 'lucide-react'
+import EnvironmentStatus from './EnvironmentStatus'
 
 const navItems = [
-  { href: '/strategy', label: 'Strategy', icon: Settings },
+  { href: '/strategy', label: 'Strategy', icon: BarChart3 },
   { href: '/deployment', label: 'Deployment', icon: Rocket },
   { href: '/instances', label: 'Instances', icon: Activity },
   { href: '/portfolio', label: 'Portfolio', icon: Wallet },
+  { href: '/accounts', label: 'Accounts', icon: Users },
+  { href: '/settings', label: 'Settings', icon: Cog },
 ]
 
 export default function Navigation() {
@@ -75,14 +80,18 @@ export default function Navigation() {
           })}
         </ul>
 
-        {/* Status Indicator */}
+        {/* Environment Status */}
         {!collapsed && (
-          <div className="mt-8 p-4 bg-dark-300 rounded-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400">API Status</span>
-              <div className="w-3 h-3 bg-primary rounded-full animate-pulse"></div>
-            </div>
-            <p className="text-xs text-gray-500 mt-1">Connected</p>
+          <div className="mt-8 space-y-3">
+            <div className="text-sm text-gray-400 font-medium">API Environment</div>
+            <EnvironmentStatus />
+          </div>
+        )}
+
+        {/* Collapsed Environment Status */}
+        {collapsed && (
+          <div className="mt-8">
+            <EnvironmentStatus />
           </div>
         )}
       </div>

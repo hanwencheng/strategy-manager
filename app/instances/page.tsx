@@ -58,12 +58,75 @@ interface ActiveOrder {
   created_at: string;
 }
 
+interface ControllerConfig {
+  id: string;
+  controller_name: string;
+  controller_type: string;
+  status: string;
+  config: {
+    connector_name: string;
+    trading_pair: string;
+    direction_buy: boolean;
+    entry_price: number;
+    level_number: number;
+    level_pct: number;
+    level_size: number;
+    leverage: number;
+    time_limit: number;
+    candles_config?: any[];
+  };
+  performance: {
+    realized_pnl_quote: number;
+    unrealized_pnl_quote: number;
+    global_pnl_quote: number;
+    volume_traded: number;
+  };
+}
+
+interface DeploymentInfo {
+  strategy_type: string;
+  strategy_name: string;
+  controllers_config: string[];
+  account_name: string;
+  deployed_at: string;
+}
+
 interface EnhancedBotData {
   bot_status: BotStatus;
+  deployment_info: DeploymentInfo | null;
+  controllers: ControllerConfig[];
   portfolio: PortfolioData | null;
   positions: Position[];
   recent_trades: Trade[];
   active_orders: ActiveOrder[];
+}
+
+// Helper function to extract config values from logs
+function extractConfigFromLogs(logs: any[], controllerId: string) {
+  const config: any = {}
+
+  // Find recent config update logs
+  const configLogs = logs.filter(log =>
+    log.msg && log.msg.includes(controllerId)
+  ).slice(-10) // Get last 10 relevant logs
+
+  // Extract values from log messages
+  for (const log of configLogs) {
+    if (log.msg.includes('entry_price:')) {
+      const match = log.msg.match(/New entry_price: ([\d.]+)/)
+      if (match) config.entry_price = parseFloat(match[1])
+    }
+    if (log.msg.includes('level_size:')) {
+      const match = log.msg.match(/New level_size: ([\d.]+)/)
+      if (match) config.level_size = parseFloat(match[1])
+    }
+    if (log.msg.includes('leverage:')) {
+      const match = log.msg.match(/New leverage: ([\d.]+)/)
+      if (match) config.leverage = parseFloat(match[1])
+    }
+  }
+
+  return config
 }
 
 export default function InstancesPage() {
@@ -199,6 +262,128 @@ export default function InstancesPage() {
         })
       ])
 
+      // Get bot status and deployment details
+      const [botStatusRes, deploymentRes] = await Promise.allSettled([
+        fetch(API_CONFIG.getEndpoint(`bot-orchestration/${botName}/status`), {
+          headers: { 'Authorization': API_CONFIG.getAuthHeader() }
+        }),
+        fetch(API_CONFIG.getEndpoint(`bot-orchestration/bot-runs?bot_name=${botName}`), {
+          headers: { 'Authorization': API_CONFIG.getAuthHeader() }
+        })
+      ])
+
+      // Process bot status for controller details
+      let controllers: ControllerConfig[] = []
+      let deploymentInfo: DeploymentInfo | null = null
+
+      if (botStatusRes.status === 'fulfilled' && botStatusRes.value.ok) {
+        const botData = await botStatusRes.value.json()
+        const botStatus = botData.data
+
+        if (botStatus?.performance) {
+          // Load detailed config for each controller
+          const controllerPromises = Object.entries(botStatus.performance).map(async ([controllerId, controllerData]: [string, any]) => {
+            try {
+              // Fetch detailed controller config
+              const configResponse = await fetch(API_CONFIG.getEndpoint(`controllers/configs/${controllerId}`), {
+                headers: { 'Authorization': API_CONFIG.getAuthHeader() }
+              })
+
+              let config = {
+                connector_name: 'hyperliquid_perpetual',
+                trading_pair: 'BTC-USD',
+                direction_buy: false,
+                entry_price: 0,
+                level_number: 0,
+                level_pct: 0,
+                level_size: 0,
+                leverage: 0,
+                time_limit: 0
+              }
+
+              let controller_name = 'Unknown'
+              let controller_type = 'market_making'
+
+              if (configResponse.ok) {
+                const configData = await configResponse.json()
+                config = {
+                  connector_name: configData.connector_name || 'hyperliquid_perpetual',
+                  trading_pair: configData.trading_pair || 'BTC-USD',
+                  direction_buy: configData.direction_buy || false,
+                  entry_price: configData.entry_price || 0,
+                  level_number: configData.level_number || 0,
+                  level_pct: configData.level_pct || 0,
+                  level_size: configData.level_size || 0,
+                  leverage: configData.leverage || 0,
+                  time_limit: configData.time_limit || 0,
+                  candles_config: configData.candles_config || []
+                }
+                controller_name = configData.controller_name || 'Unknown'
+                controller_type = configData.controller_type || 'market_making'
+              }
+
+              return {
+                id: controllerId,
+                controller_name,
+                controller_type,
+                status: controllerData.status || 'unknown',
+                config,
+                performance: controllerData.performance || {
+                  realized_pnl_quote: 0,
+                  unrealized_pnl_quote: 0,
+                  global_pnl_quote: 0,
+                  volume_traded: 0
+                }
+              }
+            } catch (error) {
+              console.error(`Failed to fetch config for controller ${controllerId}:`, error)
+              return {
+                id: controllerId,
+                controller_name: 'Unknown',
+                controller_type: 'unknown',
+                status: 'unknown',
+                config: {
+                  connector_name: 'hyperliquid_perpetual',
+                  trading_pair: 'BTC-USD',
+                  direction_buy: false,
+                  entry_price: 0,
+                  level_number: 0,
+                  level_pct: 0,
+                  level_size: 0,
+                  leverage: 0,
+                  time_limit: 0
+                },
+                performance: {
+                  realized_pnl_quote: 0,
+                  unrealized_pnl_quote: 0,
+                  global_pnl_quote: 0,
+                  volume_traded: 0
+                }
+              }
+            }
+          })
+
+          controllers = await Promise.all(controllerPromises)
+        }
+      }
+
+      // Process deployment info
+      if (deploymentRes.status === 'fulfilled' && deploymentRes.value.ok) {
+        const deploymentData = await deploymentRes.value.json()
+        if (deploymentData.data && deploymentData.data.length > 0) {
+          const deployment = deploymentData.data[0]
+          const deploymentConfig = JSON.parse(deployment.deployment_config || '{}')
+
+          deploymentInfo = {
+            strategy_type: deployment.strategy_type,
+            strategy_name: deployment.strategy_name,
+            controllers_config: deploymentConfig.controllers_config || [],
+            account_name: deployment.account_name,
+            deployed_at: deployment.deployed_at
+          }
+        }
+      }
+
       // Process portfolio data
       let portfolioData: PortfolioData | null = null
       if (portfolioRes.status === 'fulfilled' && portfolioRes.value.ok) {
@@ -216,9 +401,11 @@ export default function InstancesPage() {
         }
       }
 
-      // Update enhanced data (simplified to only show portfolio for now)
+      // Update enhanced data
       setEnhancedData(prev => new Map(prev).set(botName, {
         bot_status: instances.find(i => i.bot_name === botName)!,
+        deployment_info: deploymentInfo,
+        controllers,
         portfolio: portfolioData,
         positions: [],
         recent_trades: [],
@@ -589,6 +776,118 @@ function EnhancedInstanceDetails({
 
   return (
     <div className="p-6 space-y-6">
+      {/* Controller Configuration Section */}
+      {data.controllers.length > 0 && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold flex items-center text-light">
+            <Activity className="mr-2 text-accent" size={18} />
+            Controller Configuration ({data.controllers.length})
+          </h3>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {data.controllers.map((controller, index) => (
+              <div key={index} className="bg-dark-200 rounded-lg p-4">
+                <div className="flex justify-between items-center mb-3">
+                  <div>
+                    <h4 className="font-medium text-light">{controller.controller_name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</h4>
+                    <p className="text-xs text-gray-400">{controller.controller_type.replace(/_/g, ' ')}</p>
+                  </div>
+                  <span className={`text-xs px-2 py-1 rounded ${
+                    controller.status === 'running' ? 'bg-primary/20 text-primary' : 'bg-gray-600 text-gray-300'
+                  }`}>
+                    {controller.status.toUpperCase()}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-sm mb-3">
+                  <div>
+                    <p className="text-gray-400">Entry Price</p>
+                    <p className="text-light font-medium">{formatCurrency(controller.config.entry_price)}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Level Size</p>
+                    <p className="text-light font-medium">${formatNumber(controller.config.level_size)}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Leverage</p>
+                    <p className="text-light font-medium">{controller.config.leverage}x</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Trading Pair</p>
+                    <p className="text-light font-medium">{controller.config.trading_pair}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Direction</p>
+                    <p className={`font-medium ${controller.config.direction_buy ? 'text-primary' : 'text-danger'}`}>
+                      {controller.config.direction_buy ? 'BUY' : 'SELL'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Levels</p>
+                    <p className="text-light font-medium">{controller.config.level_number}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Level %</p>
+                    <p className="text-light font-medium">{(controller.config.level_pct * 100).toFixed(2)}%</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Time Limit</p>
+                    <p className="text-light font-medium">{controller.config.time_limit}h</p>
+                  </div>
+                </div>
+
+                <div className="border-t border-dark-400 pt-3">
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <p className="text-gray-400">Global PnL</p>
+                      <p className={controller.performance.global_pnl_quote >= 0 ? 'text-primary' : 'text-danger'}>
+                        {formatCurrency(controller.performance.global_pnl_quote)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-gray-400">Volume Traded</p>
+                      <p className="text-light">{formatCurrency(controller.performance.volume_traded)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-2 text-xs text-gray-500 truncate">
+                  Controller ID: {controller.id}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Deployment Info */}
+          {data.deployment_info && (
+            <div className="bg-dark-300 rounded-lg p-4 mt-4">
+              <h4 className="font-medium text-light mb-3 flex items-center">
+                <Target className="mr-2 text-secondary" size={16} />
+                Deployment Information
+              </h4>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <p className="text-gray-400">Strategy Name</p>
+                  <p className="text-light">{data.deployment_info.strategy_name}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400">Strategy Type</p>
+                  <p className="text-light">{data.deployment_info.strategy_type}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400">Account</p>
+                  <p className="text-light">{data.deployment_info.account_name}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400">Deployed At</p>
+                  <p className="text-light">{new Date(data.deployment_info.deployed_at).toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Portfolio Section */}
         <div className="space-y-4">
