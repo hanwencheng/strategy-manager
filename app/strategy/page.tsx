@@ -290,13 +290,13 @@ export default function StrategyPage() {
               </div>
 
               {/* Detailed Levels */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* Buy Levels */}
                 <div>
-                  <h4 className="text-primary font-medium mb-3">Buy Levels ({config.level_number})</h4>
+                  <h4 className="text-primary font-medium mb-3">{config.direction_buy ? "Accumulate/Buy" : "Take Profit/Buy"} Levels ({config.level_number})</h4>
                   <div className="space-y-2">
                     {Array.from({ length: config.level_number }, (_, i) => {
-                      const level = config.direction_buy? i: 5-i
+                      const level = config.direction_buy? i: config.level_number - i
                       const direction = -1
                       const price = config.entry_price * (1 + direction * level * config.level_pct)
                       return (
@@ -311,15 +311,32 @@ export default function StrategyPage() {
 
                 {/* Sell Levels */}
                 <div>
-                  <h4 className="text-primary font-medium mb-3">Sell Levels ({config.level_number})</h4>
+                  <h4 className="text-primary font-medium mb-3">{config.direction_buy ? "Take Profit/Sell" : "Accumulate/Sell"} Levels ({config.level_number})</h4>
                   <div className="space-y-2">
                     {Array.from({ length: config.level_number }, (_, i) => {
-                      const level = config.direction_buy? 5-i : i
+                      const level = config.direction_buy? config.level_number -i : i
                       const direction = 1 
                       const price = config.entry_price * (1 + direction * level * config.level_pct)
                       return (
                         <div key={i} className="flex justify-between text-sm">
                           <span className="text-gray-400">${config.direction_buy ? "Take Profit" : "Accumulate"} {i + 1}:</span>
+                          <span className="text-light">${price.toFixed(2)}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+                {/* Stop loss Levels */}
+                <div>
+                  <h4 className="text-primary font-medium mb-3">{config.direction_buy ? "Stop Loss/Sell" : "Stop Loss/Buy"} Levels ({config.level_number})</h4>
+                  <div className="space-y-2">
+                    {Array.from({ length: config.level_number }, (_, i) => {
+                      const level = config.level_number + i + 1
+                      const direction = config.direction_buy ? -1 : 1 
+                      const price = config.entry_price * (1 + direction * level * config.level_pct)
+                      return (
+                        <div key={i} className="flex justify-between text-sm">
+                          <span className="text-gray-400">${"Stop loss"} {i + 1}:</span>
                           <span className="text-light">${price.toFixed(2)}</span>
                         </div>
                       )
