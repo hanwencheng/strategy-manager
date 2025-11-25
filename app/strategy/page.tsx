@@ -10,28 +10,28 @@ const strategyInfos: StrategyInfo[] = [
     name: 'strategy_dynamic_quick_stop',
     displayName: 'Dynamic Quick Stop',
     description: 'Responsive trading with dynamic profit taking and quick stop loss protection',
-    characteristics: ['Dynamic profit taking', 'Quick stop loss', 'Responsive to market'],
+    characteristics: ['Dynamic Profit Taking', 'Quick Stop Loss'],
     riskProfile: 'Medium'
   },
   {
     name: 'strategy_longterm_quick_stop',
     displayName: 'Long-term Quick Stop',
     description: 'Patient profit taking with strict risk management',
-    characteristics: ['Patient profit taking', 'Quick stop loss', 'Trending markets'],
+    characteristics: ['Patient profit taking', 'Quick Stop Loss'],
     riskProfile: 'Medium'
   },
   {
     name: 'strategy_dynamic_conservative_stop',
     displayName: 'Dynamic Conservative Stop',
     description: 'Flexible profit and risk management with volatility tolerance',
-    characteristics: ['Dynamic profit taking', 'Progressive stop loss', 'Volatility tolerant'],
+    characteristics: ['Dynamic profit taking', 'Progressive stop loss'],
     riskProfile: 'Low'
   },
   {
     name: 'strategy_longterm_conservative_stop',
     displayName: 'Long-term Conservative Stop',
     description: 'Maximum profit patience with progressive risk management',
-    characteristics: ['Patient profit taking', 'Progressive stop loss', 'Long-term trends'],
+    characteristics: ['Patient profit taking', 'Progressive stop loss'],
     riskProfile: 'Low'
   }
 ]
