@@ -7,7 +7,6 @@ import {
   Rocket,
   Activity,
   Wallet,
-  Users,
   ChevronLeft,
   ChevronRight,
   BarChart3,
@@ -20,7 +19,6 @@ const navItems = [
   { href: '/deployment', label: 'Deployment', icon: Rocket },
   { href: '/instances', label: 'Instances', icon: Activity },
   { href: '/portfolio', label: 'Portfolio', icon: Wallet },
-  { href: '/accounts', label: 'Accounts', icon: Users },
   { href: '/settings', label: 'Settings', icon: Cog },
 ]
 
