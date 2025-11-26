@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Activity, Play, Square, MoreHorizontal, TrendingUp, TrendingDown, Clock, DollarSign, Target, AlertCircle, PieChart, BarChart3, Wallet, TrendingUp as TrendingUpIcon } from 'lucide-react'
-import { BotInstance } from '@/types'
+import { Activity, Play, Square, MoreHorizontal, TrendingUp, TrendingDown, Clock, DollarSign, Target, AlertCircle, PieChart, Wallet, TrendingUp as TrendingUpIcon } from 'lucide-react'
+import { BotInstance, StrategyType } from '@/types'
 import { API_CONFIG } from '@/lib/config'
+import LevelsPreview from '@/components/LevelsPreview'
 
 interface BotStatus {
   bot_name: string;
@@ -69,7 +70,10 @@ interface ControllerConfig {
     direction_buy: boolean;
     entry_price: number;
     level_number: number;
-    level_pct: number;
+    level_pct?: number;
+    profit_level_pct: number;
+    stop_loss_pct: number;
+    accumulate_pct: number;
     level_size: number;
     leverage: number;
     time_limit: number;
@@ -296,6 +300,9 @@ export default function InstancesPage() {
                 entry_price: 0,
                 level_number: 0,
                 level_pct: 0,
+                profit_level_pct: 0.02,
+                stop_loss_pct: 0.015,
+                accumulate_pct: 0.01,
                 level_size: 0,
                 leverage: 0,
                 time_limit: 0
@@ -313,6 +320,9 @@ export default function InstancesPage() {
                   entry_price: configData.entry_price || 0,
                   level_number: configData.level_number || 0,
                   level_pct: configData.level_pct || 0,
+                  profit_level_pct: configData.profit_level_pct || 0.02,
+                  stop_loss_pct: configData.stop_loss_pct || 0.015,
+                  accumulate_pct: configData.accumulate_pct || 0.01,
                   level_size: configData.level_size || 0,
                   leverage: configData.leverage || 0,
                   time_limit: configData.time_limit || 0,
@@ -349,6 +359,9 @@ export default function InstancesPage() {
                   entry_price: 0,
                   level_number: 0,
                   level_pct: 0,
+                  profit_level_pct: 0.02,
+                  stop_loss_pct: 0.015,
+                  accumulate_pct: 0.01,
                   level_size: 0,
                   leverage: 0,
                   time_limit: 0
@@ -598,7 +611,13 @@ export default function InstancesPage() {
               <tbody>
                 {instances.map((instance) => (
                   <>
-                    <tr key={instance.bot_name}>
+                    <tr
+                      key={instance.bot_name}
+                      onClick={() => setSelectedInstance(
+                        selectedInstance === instance.bot_name ? null : instance.bot_name
+                      )}
+                      className="cursor-pointer hover:bg-dark-400/30 transition-colors"
+                    >
                       <td>
                         <div className="font-medium text-light">{instance.bot_name}</div>
                         <div className="text-sm text-gray-400">
@@ -668,26 +687,16 @@ export default function InstancesPage() {
                         <div className="flex items-center space-x-2">
                           {instance.status.toLowerCase() === 'running' && (
                             <button
-                              onClick={() => handleStopInstance(instance.bot_name)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleStopInstance(instance.bot_name)
+                              }}
                               className="p-2 text-danger hover:bg-danger/10 rounded transition-colors"
                               title="Stop Instance"
                             >
                               <Square size={16} />
                             </button>
                           )}
-                          <button
-                            onClick={() => setSelectedInstance(
-                              selectedInstance === instance.bot_name ? null : instance.bot_name
-                            )}
-                            className={`p-2 rounded transition-colors ${
-                              selectedInstance === instance.bot_name
-                                ? 'text-primary bg-primary/10'
-                                : 'text-gray-400 hover:text-light hover:bg-dark-400'
-                            }`}
-                            title="View Details"
-                          >
-                            <BarChart3 size={16} />
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -720,18 +729,6 @@ export default function InstancesPage() {
         </div>
       )}
 
-      {/* Performance Chart Placeholder */}
-      {instances.length > 0 && (
-        <div className="card">
-          <h2 className="text-xl font-semibold mb-4 flex items-center">
-            <TrendingUp className="mr-2 text-primary" size={20} />
-            Performance Overview
-          </h2>
-          <div className="h-64 bg-dark-300 rounded-lg flex items-center justify-center">
-            <p className="text-gray-400">Performance charts coming soon...</p>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -821,8 +818,16 @@ function EnhancedInstanceDetails({
                     <p className="text-light font-medium">{controller.config.level_number}</p>
                   </div>
                   <div>
-                    <p className="text-gray-400">Level %</p>
-                    <p className="text-light font-medium">{(controller.config.level_pct * 100).toFixed(2)}%</p>
+                    <p className="text-gray-400">Profit Level %</p>
+                    <p className="text-light font-medium">{(controller.config.profit_level_pct * 100).toFixed(2)}%</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Stop Loss %</p>
+                    <p className="text-light font-medium">{(controller.config.stop_loss_pct * 100).toFixed(2)}%</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Accumulate %</p>
+                    <p className="text-light font-medium">{(controller.config.accumulate_pct * 100).toFixed(2)}%</p>
                   </div>
                   <div>
                     <p className="text-gray-400">Time Limit</p>
@@ -830,7 +835,25 @@ function EnhancedInstanceDetails({
                   </div>
                 </div>
 
-                <div className="border-t border-dark-400 pt-3">
+                {/* Level Preview Section */}
+                <div className="mt-3">
+                  <LevelsPreview
+                    config={{
+                      entry_price: controller.config.entry_price,
+                      level_number: controller.config.level_number,
+                      profit_level_pct: controller.config.profit_level_pct,
+                      stop_loss_pct: controller.config.stop_loss_pct,
+                      accumulate_pct: controller.config.accumulate_pct,
+                      direction_buy: controller.config.direction_buy
+                    }}
+                    strategyType={controller.controller_name as StrategyType}
+                    title="Level Preview"
+                    showStrategyInfo={false}
+                    className="bg-dark-200"
+                  />
+                </div>
+
+                <div className="border-t border-dark-400 pt-3 mt-3">
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
                       <p className="text-gray-400">Global PnL</p>

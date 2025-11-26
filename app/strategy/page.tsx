@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Save, Info, TrendingUp, Shield, Target, Clock } from 'lucide-react'
 import { StrategyGroupConfig, StrategyType, StrategyInfo } from '@/types'
 import { generateControllerConfigs } from '@/utils/configGenerator'
+import LevelsPreview from '@/components/LevelsPreview'
 
 const strategyInfos: StrategyInfo[] = [
   {
@@ -87,36 +88,6 @@ export default function StrategyPage() {
     } finally {
       setIsGenerating(false)
     }
-  }
-
-  const getStrategySkews = (strategyName?: StrategyType) => {
-    const targetStrategy = strategyName || selectedStrategy
-    const strategy = strategyInfos.find(s => s.name === targetStrategy)
-    return {
-      accumulate_skew: 1, // Always 1 for all strategies
-      profit_skew: strategy?.profitSkew ?? 1,
-      stop_loss_skew: strategy?.stopLossSkew ?? 0
-    }
-  }
-
-  const calculateFinalAccumulatePrice = () => {
-    const direction = config.direction_buy ? 1 : -1
-    return config.entry_price * (
-      1 - config.level_number * config.accumulate_pct * direction
-    )
-  }
-
-  const calculateFinalProfitLevel = () => {
-    const direction = config.direction_buy ? 1 : -1
-    return config.entry_price * (1 + direction * config.level_number * config.profit_level_pct)
-  }
-
-  const calculateFinalStopLossLevel = () => {
-    const direction = config.direction_buy ? 1 : -1
-    const finalAccumulatePrice = calculateFinalAccumulatePrice()
-    return (finalAccumulatePrice - 
-      config.entry_price * direction * config.level_number * config.stop_loss_pct
-    )
   }
 
   const getRiskColor = (risk: string) => {
@@ -318,115 +289,13 @@ export default function StrategyPage() {
             </div>
 
             {/* Calculated Levels Preview */}
-            <div className="mt-8 p-4 bg-dark-300 rounded-lg">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-primary">Calculated Levels Preview</h3>
-                <div className="text-xs text-gray-400">
-                  Showing preview for: {strategyInfos.find(s => s.name === selectedStrategy)?.displayName || 'Default'}
-                </div>
-              </div>
-
-              {/* Summary */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm mb-6">
-                <div>
-                  <span className="text-gray-400">Entry Price:</span>
-                  <span className="ml-2 text-light font-medium">
-                    ${config.entry_price.toLocaleString()}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-gray-400">Final Accumulate:</span>
-                  <span className="ml-2 text-blue-300 font-medium">
-                    ${calculateFinalAccumulatePrice().toLocaleString()}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-gray-400">Final Profit Level:</span>
-                  <span className="ml-2 text-primary font-medium">
-                    ${calculateFinalProfitLevel().toLocaleString()}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-gray-400">Final Stop Loss:</span>
-                  <span className="ml-2 text-red-300 font-medium">
-                    ${calculateFinalStopLossLevel().toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              {/* Detailed Levels */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Accumulation Levels (Always 1st column) */}
-                <div>
-                  <h4 className="text-light font-medium mb-3">Accumulation Levels ({config.level_number})</h4>
-                  <div className="space-y-2">
-                    {Array.from({ length: config.level_number }, (_, i) => {
-                      const levelIndex = i
-                      const direction = config.direction_buy ? 1 : -1
-                      const skews = getStrategySkews()
-                      // Calculate accumulate price (entry point for this level) - exact API formula
-                      const price = config.entry_price - (
-                        levelIndex * config.accumulate_pct * config.entry_price *
-                        direction * skews.accumulate_skew
-                      )
-                      return (
-                        <div key={i} className="flex justify-between text-sm">
-                          <span className="text-light">Level {levelIndex}:</span>
-                          <span className="text-light">${price.toFixed(2)}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Take Profit Levels (Always 2nd column) */}
-                <div>
-                  <h4 className="text-primary font-medium mb-3">Take Profit Levels ({config.level_number})</h4>
-                  <div className="space-y-2">
-                    {Array.from({ length: config.level_number }, (_, i) => {
-                      const levelIndex = i
-                      const direction = config.direction_buy ? 1 : -1
-                      const finalProfitLevel = calculateFinalProfitLevel()
-                      const skews = getStrategySkews()
-                      // Calculate profit level price for this specific level - exact API formula
-                      const price = finalProfitLevel - (
-                        levelIndex * config.profit_level_pct * config.entry_price *
-                        direction * skews.profit_skew
-                      )
-                      return (
-                        <div key={i} className="flex justify-between text-sm">
-                          <span className="text-primary">Level {levelIndex}:</span>
-                          <span className="text-light">${price.toFixed(2)}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Stop Loss Levels (Always 3rd column) */}
-                <div>
-                  <h4 className="text-red-300 font-medium mb-3">Stop Loss Levels ({config.level_number})</h4>
-                  <div className="space-y-2">
-                    {Array.from({ length: config.level_number }, (_, i) => {
-                      const levelIndex = i
-                      const direction = config.direction_buy ? 1 : -1
-                      const finalStopLossLevel = calculateFinalStopLossLevel()
-                      const skews = getStrategySkews()
-                      // Calculate stop loss level price for this specific level - exact API formula
-                      const price = finalStopLossLevel + (
-                       levelIndex * config.stop_loss_pct * config.entry_price *
-                        direction * skews.stop_loss_skew
-                      )
-                      return (
-                        <div key={i} className="flex justify-between text-sm">
-                          <span className="text-red-300">Level {levelIndex}:</span>
-                          <span className="text-light">${price.toFixed(2)}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
+            <div className="mt-8">
+              <LevelsPreview
+                config={config}
+                strategyType={selectedStrategy}
+                title="Calculated Levels Preview"
+                showStrategyInfo={true}
+              />
             </div>
           </div>
         </div>
