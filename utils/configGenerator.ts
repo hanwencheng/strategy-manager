@@ -32,6 +32,9 @@ export async function generateControllerConfigs(
       entry_price: baseConfig.entry_price,
       level_number: baseConfig.level_number,
       level_pct: baseConfig.level_pct,
+      profit_level_pct: baseConfig.profit_level_pct,
+      stop_loss_pct: baseConfig.stop_loss_pct,
+      accumulate_pct: baseConfig.accumulate_pct,
       level_size: baseConfig.level_size,
       time_limit: baseConfig.time_limit,
       leverage: baseConfig.leverage
@@ -74,13 +77,13 @@ export async function generateControllerConfigs(
 export function calculateStrategyLevels(config: StrategyGroupConfig) {
   const direction = config.direction_buy ? 1 : -1
 
-  const finalProfitLevel = config.entry_price * (1 + direction * config.level_number * config.level_pct)
-  const finalStopLossLevel = config.entry_price * (1 - direction * 2 * config.level_number * config.level_pct)
+  const finalProfitLevel = config.entry_price * (1 + direction * config.level_number * config.profit_level_pct)
+  const finalStopLossLevel = config.entry_price * (1 - direction * 2 * config.level_number * config.stop_loss_pct)
 
   const levels = []
 
   for (let i = 0; i < config.level_number; i++) {
-    const accumulatePrice = config.entry_price - (i * config.level_pct * direction)
+    const accumulatePrice = config.entry_price - (i * config.accumulate_pct * direction)
 
     levels.push({
       level: i,

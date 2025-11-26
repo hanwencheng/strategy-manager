@@ -425,17 +425,11 @@ export default function InstancesPage() {
 
   const handleStopInstance = async (botName: string) => {
     try {
-      const response = await fetch(API_CONFIG.getEndpoint('bot-orchestration/stop-bot'), {
+      const response = await fetch(API_CONFIG.getEndpoint(`bot-orchestration/stop-and-archive-bot/${botName}?skip_order_cancellation=false&archive_locally=true`), {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'Authorization': API_CONFIG.getAuthHeader()
-        },
-        body: JSON.stringify({
-          bot_name: botName,
-          skip_order_cancellation: false,
-          async_backend: true
-        })
+        }
       })
 
       if (response.ok) {

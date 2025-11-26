@@ -42,6 +42,9 @@ export default function StrategyPage() {
     entry_price: 50000,
     level_number: 5,
     level_pct: 0.01,
+    profit_level_pct: 0.02,
+    stop_loss_pct: 0.015,
+    accumulate_pct: 0.01,
     level_size: 100,
     time_limit: 168,
     leverage: 10
@@ -89,12 +92,12 @@ export default function StrategyPage() {
 
   const calculateProfitLevel = () => {
     const direction = config.direction_buy ? 1 : -1
-    return config.entry_price * (1 + direction * config.level_number * config.level_pct)
+    return config.entry_price * (1 + direction * config.level_number * config.profit_level_pct)
   }
 
   const calculateStopLossLevel = () => {
     const direction = config.direction_buy ? 1 : -1
-    return config.entry_price * (1 - direction * 2 * config.level_number * config.level_pct)
+    return config.entry_price * (1 - direction * 2 * config.level_number * config.stop_loss_pct)
   }
 
   const getRiskColor = (risk: string) => {
@@ -234,6 +237,54 @@ export default function StrategyPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Profit Level Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  value={config.profit_level_pct * 100}
+                  onChange={(e) => handleConfigChange('profit_level_pct', (parseFloat(e.target.value) || 0) / 100)}
+                  placeholder="2.0"
+                  step="0.1"
+                  min="0.1"
+                  max="10"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Stop Loss Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  value={config.stop_loss_pct * 100}
+                  onChange={(e) => handleConfigChange('stop_loss_pct', (parseFloat(e.target.value) || 0) / 100)}
+                  placeholder="1.5"
+                  step="0.1"
+                  min="0.1"
+                  max="10"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Accumulate Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  value={config.accumulate_pct * 100}
+                  onChange={(e) => handleConfigChange('accumulate_pct', (parseFloat(e.target.value) || 0) / 100)}
+                  placeholder="1.0"
+                  step="0.1"
+                  min="0.1"
+                  max="10"
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
                   Level Size (Quote Asset)
                 </label>
                 <input
@@ -298,7 +349,7 @@ export default function StrategyPage() {
                     {Array.from({ length: config.level_number }, (_, i) => {
                       const level = i
                       const direction = config.direction_buy ? -1 : 1
-                      const price = config.entry_price * (1 + direction * level * config.level_pct)
+                      const price = config.entry_price * (1 + direction * level * config.accumulate_pct)
                       return (
                         <div key={i} className="flex justify-between text-sm">
                           <span className="text-light">Level {level}:</span>
@@ -314,9 +365,9 @@ export default function StrategyPage() {
                   <h4 className="text-primary font-medium mb-3">Take Profit Levels ({config.level_number})</h4>
                   <div className="space-y-2">
                     {Array.from({ length: config.level_number }, (_, i) => {
-                      const level = config.level_number - i 
+                      const level = config.level_number - i
                       const direction = config.direction_buy ? 1 : -1
-                      const price = config.entry_price * (1 + direction * level * config.level_pct)
+                      const price = config.entry_price * (1 + direction * level * config.profit_level_pct)
                       return (
                         <div key={i} className="flex justify-between text-sm">
                           <span className="text-primary">Level {i}:</span>
@@ -334,7 +385,7 @@ export default function StrategyPage() {
                     {Array.from({ length: config.level_number }, (_, i) => {
                       const level = config.level_number + i + 1
                       const direction = config.direction_buy ? -1 : 1
-                      const price = config.entry_price * (1 + direction * level * config.level_pct)
+                      const price = config.entry_price * (1 + direction * level * config.stop_loss_pct)
                       return (
                         <div key={i} className="flex justify-between text-sm">
                           <span className="text-red-300">Level {i}:</span>
