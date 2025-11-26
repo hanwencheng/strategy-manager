@@ -11,28 +11,36 @@ const strategyInfos: StrategyInfo[] = [
     displayName: 'Dynamic Quick Stop',
     description: 'Responsive trading with dynamic profit taking and quick stop loss protection',
     characteristics: ['Dynamic Profit Taking', 'Quick Stop Loss'],
-    riskProfile: 'Medium'
+    riskProfile: 'Medium',
+    profitSkew: 1,
+    stopLossSkew: 0
   },
   {
     name: 'strategy_longterm_quick_stop',
     displayName: 'Long-term Quick Stop',
     description: 'Patient profit taking with strict risk management',
     characteristics: ['Patient profit taking', 'Quick Stop Loss'],
-    riskProfile: 'Medium'
+    riskProfile: 'Medium',
+    profitSkew: 0,
+    stopLossSkew: 0
   },
   {
     name: 'strategy_dynamic_conservative_stop',
     displayName: 'Dynamic Conservative Stop',
     description: 'Flexible profit and risk management with volatility tolerance',
     characteristics: ['Dynamic profit taking', 'Progressive stop loss'],
-    riskProfile: 'Low'
+    riskProfile: 'Low',
+    profitSkew: 1,
+    stopLossSkew: 1
   },
   {
     name: 'strategy_longterm_conservative_stop',
     displayName: 'Long-term Conservative Stop',
     description: 'Maximum profit patience with progressive risk management',
     characteristics: ['Patient profit taking', 'Progressive stop loss'],
-    riskProfile: 'Low'
+    riskProfile: 'Low',
+    profitSkew: 0,
+    stopLossSkew: 1
   }
 ]
 
@@ -41,7 +49,6 @@ export default function StrategyPage() {
     direction_buy: true,
     entry_price: 50000,
     level_number: 5,
-    level_pct: 0.01,
     profit_level_pct: 0.02,
     stop_loss_pct: 0.015,
     accumulate_pct: 0.01,
@@ -52,8 +59,8 @@ export default function StrategyPage() {
 
   const [tradingPair, setTradingPair] = useState('BTC-USD')
 
-  const [selectedStrategies, setSelectedStrategies] = useState<Set<StrategyType>>(
-    new Set(['strategy_dynamic_quick_stop'])
+  const [selectedStrategy, setSelectedStrategy] = useState<StrategyType>(
+    'strategy_dynamic_quick_stop'
   )
 
   const [isGenerating, setIsGenerating] = useState(false)
@@ -66,22 +73,14 @@ export default function StrategyPage() {
     }))
   }
 
-  const toggleStrategy = (strategyName: StrategyType) => {
-    setSelectedStrategies(prev => {
-      const newSet = new Set(prev)
-      if (newSet.has(strategyName)) {
-        newSet.delete(strategyName)
-      } else {
-        newSet.add(strategyName)
-      }
-      return newSet
-    })
+  const selectStrategy = (strategyName: StrategyType) => {
+    setSelectedStrategy(strategyName)
   }
 
   const handleSave = async () => {
     setIsGenerating(true)
     try {
-      await generateControllerConfigs(config, Array.from(selectedStrategies), tradingPair)
+      await generateControllerConfigs(config, [selectedStrategy], tradingPair)
       setLastGenerated(new Date().toLocaleString())
     } catch (error) {
       console.error('Failed to generate configs:', error)
@@ -90,14 +89,34 @@ export default function StrategyPage() {
     }
   }
 
-  const calculateProfitLevel = () => {
+  const getStrategySkews = (strategyName?: StrategyType) => {
+    const targetStrategy = strategyName || selectedStrategy
+    const strategy = strategyInfos.find(s => s.name === targetStrategy)
+    return {
+      accumulate_skew: 1, // Always 1 for all strategies
+      profit_skew: strategy?.profitSkew ?? 1,
+      stop_loss_skew: strategy?.stopLossSkew ?? 0
+    }
+  }
+
+  const calculateFinalAccumulatePrice = () => {
+    const direction = config.direction_buy ? 1 : -1
+    return config.entry_price * (
+      1 - config.level_number * config.accumulate_pct * direction
+    )
+  }
+
+  const calculateFinalProfitLevel = () => {
     const direction = config.direction_buy ? 1 : -1
     return config.entry_price * (1 + direction * config.level_number * config.profit_level_pct)
   }
 
-  const calculateStopLossLevel = () => {
+  const calculateFinalStopLossLevel = () => {
     const direction = config.direction_buy ? 1 : -1
-    return config.entry_price * (1 - direction * 2 * config.level_number * config.stop_loss_pct)
+    const finalAccumulatePrice = calculateFinalAccumulatePrice()
+    return (finalAccumulatePrice - 
+      config.entry_price * direction * config.level_number * config.stop_loss_pct
+    )
   }
 
   const getRiskColor = (risk: string) => {
@@ -125,7 +144,7 @@ export default function StrategyPage() {
           )}
           <button
             onClick={handleSave}
-            disabled={selectedStrategies.size === 0 || isGenerating}
+            disabled={isGenerating}
             className="btn-primary flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isGenerating ? (
@@ -221,12 +240,12 @@ export default function StrategyPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Level Percentage (%)
+                  Accumulate Percentage (%)
                 </label>
                 <input
                   type="number"
-                  value={config.level_pct * 100}
-                  onChange={(e) => handleConfigChange('level_pct', (parseFloat(e.target.value) || 0) / 100)}
+                  value={config.accumulate_pct * 100}
+                  onChange={(e) => handleConfigChange('accumulate_pct', (parseFloat(e.target.value) || 0) / 100)}
                   placeholder="1.0"
                   step="0.1"
                   min="0.1"
@@ -269,22 +288,6 @@ export default function StrategyPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Accumulate Percentage (%)
-                </label>
-                <input
-                  type="number"
-                  value={config.accumulate_pct * 100}
-                  onChange={(e) => handleConfigChange('accumulate_pct', (parseFloat(e.target.value) || 0) / 100)}
-                  placeholder="1.0"
-                  step="0.1"
-                  min="0.1"
-                  max="10"
-                  className="w-full"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
                   Level Size (Quote Asset)
                 </label>
                 <input
@@ -316,10 +319,15 @@ export default function StrategyPage() {
 
             {/* Calculated Levels Preview */}
             <div className="mt-8 p-4 bg-dark-300 rounded-lg">
-              <h3 className="font-semibold mb-3 text-primary">Calculated Levels Preview</h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-primary">Calculated Levels Preview</h3>
+                <div className="text-xs text-gray-400">
+                  Showing preview for: {strategyInfos.find(s => s.name === selectedStrategy)?.displayName || 'Default'}
+                </div>
+              </div>
 
               {/* Summary */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm mb-6">
                 <div>
                   <span className="text-gray-400">Entry Price:</span>
                   <span className="ml-2 text-light font-medium">
@@ -327,15 +335,21 @@ export default function StrategyPage() {
                   </span>
                 </div>
                 <div>
+                  <span className="text-gray-400">Final Accumulate:</span>
+                  <span className="ml-2 text-blue-300 font-medium">
+                    ${calculateFinalAccumulatePrice().toLocaleString()}
+                  </span>
+                </div>
+                <div>
                   <span className="text-gray-400">Final Profit Level:</span>
                   <span className="ml-2 text-primary font-medium">
-                    ${calculateProfitLevel().toLocaleString()}
+                    ${calculateFinalProfitLevel().toLocaleString()}
                   </span>
                 </div>
                 <div>
                   <span className="text-gray-400">Final Stop Loss:</span>
                   <span className="ml-2 text-red-300 font-medium">
-                    ${calculateStopLossLevel().toLocaleString()}
+                    ${calculateFinalStopLossLevel().toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -347,12 +361,17 @@ export default function StrategyPage() {
                   <h4 className="text-light font-medium mb-3">Accumulation Levels ({config.level_number})</h4>
                   <div className="space-y-2">
                     {Array.from({ length: config.level_number }, (_, i) => {
-                      const level = i
-                      const direction = config.direction_buy ? -1 : 1
-                      const price = config.entry_price * (1 + direction * level * config.accumulate_pct)
+                      const levelIndex = i
+                      const direction = config.direction_buy ? 1 : -1
+                      const skews = getStrategySkews()
+                      // Calculate accumulate price (entry point for this level) - exact API formula
+                      const price = config.entry_price - (
+                        levelIndex * config.accumulate_pct * config.entry_price *
+                        direction * skews.accumulate_skew
+                      )
                       return (
                         <div key={i} className="flex justify-between text-sm">
-                          <span className="text-light">Level {level}:</span>
+                          <span className="text-light">Level {levelIndex}:</span>
                           <span className="text-light">${price.toFixed(2)}</span>
                         </div>
                       )
@@ -365,12 +384,18 @@ export default function StrategyPage() {
                   <h4 className="text-primary font-medium mb-3">Take Profit Levels ({config.level_number})</h4>
                   <div className="space-y-2">
                     {Array.from({ length: config.level_number }, (_, i) => {
-                      const level = config.level_number - i
+                      const levelIndex = i
                       const direction = config.direction_buy ? 1 : -1
-                      const price = config.entry_price * (1 + direction * level * config.profit_level_pct)
+                      const finalProfitLevel = calculateFinalProfitLevel()
+                      const skews = getStrategySkews()
+                      // Calculate profit level price for this specific level - exact API formula
+                      const price = finalProfitLevel - (
+                        levelIndex * config.profit_level_pct * config.entry_price *
+                        direction * skews.profit_skew
+                      )
                       return (
                         <div key={i} className="flex justify-between text-sm">
-                          <span className="text-primary">Level {i}:</span>
+                          <span className="text-primary">Level {levelIndex}:</span>
                           <span className="text-light">${price.toFixed(2)}</span>
                         </div>
                       )
@@ -383,12 +408,18 @@ export default function StrategyPage() {
                   <h4 className="text-red-300 font-medium mb-3">Stop Loss Levels ({config.level_number})</h4>
                   <div className="space-y-2">
                     {Array.from({ length: config.level_number }, (_, i) => {
-                      const level = config.level_number + i + 1
-                      const direction = config.direction_buy ? -1 : 1
-                      const price = config.entry_price * (1 + direction * level * config.stop_loss_pct)
+                      const levelIndex = i
+                      const direction = config.direction_buy ? 1 : -1
+                      const finalStopLossLevel = calculateFinalStopLossLevel()
+                      const skews = getStrategySkews()
+                      // Calculate stop loss level price for this specific level - exact API formula
+                      const price = finalStopLossLevel + (
+                       levelIndex * config.stop_loss_pct * config.entry_price *
+                        direction * skews.stop_loss_skew
+                      )
                       return (
                         <div key={i} className="flex justify-between text-sm">
-                          <span className="text-red-300">Level {i}:</span>
+                          <span className="text-red-300">Level {levelIndex}:</span>
                           <span className="text-light">${price.toFixed(2)}</span>
                         </div>
                       )
@@ -413,11 +444,11 @@ export default function StrategyPage() {
                 <div
                   key={strategy.name}
                   className={`border rounded-lg p-4 cursor-pointer transition-all ${
-                    selectedStrategies.has(strategy.name)
+                    selectedStrategy === strategy.name
                       ? 'border-primary bg-primary/10'
                       : 'border-dark-400 hover:border-secondary'
                   }`}
-                  onClick={() => toggleStrategy(strategy.name)}
+                  onClick={() => selectStrategy(strategy.name)}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
@@ -445,13 +476,13 @@ export default function StrategyPage() {
                       </div>
                     </div>
 
-                    <div className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
-                      selectedStrategies.has(strategy.name)
+                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                      selectedStrategy === strategy.name
                         ? 'border-primary bg-primary'
                         : 'border-gray-400'
                     }`}>
-                      {selectedStrategies.has(strategy.name) && (
-                        <div className="w-2 h-2 bg-dark-100 rounded"></div>
+                      {selectedStrategy === strategy.name && (
+                        <div className="w-2 h-2 bg-dark-100 rounded-full"></div>
                       )}
                     </div>
                   </div>
@@ -459,16 +490,6 @@ export default function StrategyPage() {
               ))}
             </div>
 
-            {selectedStrategies.size === 0 && (
-              <div className="mt-4 p-3 bg-warning/20 border border-warning rounded-lg">
-                <div className="flex items-center">
-                  <Info size={16} className="text-warning mr-2" />
-                  <span className="text-warning text-sm">
-                    Please select at least one strategy
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

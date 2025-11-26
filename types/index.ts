@@ -3,7 +3,6 @@ export interface StrategyGroupConfig {
   direction_buy: boolean;
   entry_price: number;
   level_number: number;
-  level_pct: number;
   profit_level_pct: number;
   stop_loss_pct: number;
   accumulate_pct: number;
@@ -101,4 +100,6 @@ export interface StrategyInfo {
   description: string;
   characteristics: string[];
   riskProfile: 'Low' | 'Medium' | 'High';
+  profitSkew: number,
+  stopLossSkew: number
 }
