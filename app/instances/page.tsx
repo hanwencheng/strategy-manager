@@ -844,7 +844,8 @@ function EnhancedInstanceDetails({
                       profit_level_pct: controller.config.profit_level_pct,
                       stop_loss_pct: controller.config.stop_loss_pct,
                       accumulate_pct: controller.config.accumulate_pct,
-                      direction_buy: controller.config.direction_buy
+                      direction_buy: controller.config.direction_buy,
+                      level_size: controller.config.level_size
                     }}
                     strategyType={controller.controller_name as StrategyType}
                     title="Level Preview"

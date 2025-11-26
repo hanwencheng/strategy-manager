@@ -16,6 +16,7 @@ interface LevelsPreviewProps {
     stop_loss_pct: number
     accumulate_pct: number
     direction_buy: boolean
+    level_size: number
   }
   strategyType?: StrategyType
   title?: string
@@ -53,6 +54,61 @@ export default function LevelsPreview({
     return (finalAccumulatePrice -
       config.entry_price * direction * config.level_number * config.stop_loss_pct
     )
+  }
+
+  // Calculate maximum loss scenario: all levels get accumulated and then hit stop loss
+  const calculateMaximumLoss = () => {
+    const direction = config.direction_buy ? 1 : -1
+    const skews = getStrategySkews()
+    let totalLoss = 0
+
+    // Calculate loss for each accumulated level when it hits stop loss
+    for (let i = 0; i < config.level_number; i++) {
+      // Entry price for this level (accumulate price)
+      const accumulatePrice = config.entry_price - (
+        i * config.accumulate_pct * config.entry_price * direction * 1 // accumulate_skew = 1
+      )
+
+      // Stop loss price for this level
+      const finalStopLossLevel = calculateFinalStopLossLevel()
+      const stopLossPrice = finalStopLossLevel + (
+        (config.level_number - i - 1) * config.stop_loss_pct * config.entry_price * direction * skews.stopLossSkew
+      )
+
+      // Calculate loss for this level: (entry - exit) * level_size * direction
+      // For long: loss when stop loss < entry, for short: loss when stop loss > entry
+      const levelLoss = (accumulatePrice - stopLossPrice) * config.level_size/accumulatePrice * direction * -1
+      totalLoss += levelLoss
+    }
+
+    return totalLoss
+  }
+
+  // Calculate maximum profit scenario: all levels get accumulated and then hit take profit
+  const calculateMaximumProfit = () => {
+    const direction = config.direction_buy ? 1 : -1
+    const skews = getStrategySkews()
+    let totalProfit = 0
+
+    // Calculate profit for each accumulated level when it hits take profit
+    for (let i = 0; i < config.level_number; i++) {
+      // Entry price for this level (accumulate price)
+      const accumulatePrice = config.entry_price - (
+        i * config.accumulate_pct * config.entry_price * direction * 1 // accumulate_skew = 1
+      )
+
+      // Take profit price for this level
+      const finalProfitLevel = calculateFinalProfitLevel()
+      const profitPrice = finalProfitLevel - (
+        i * config.profit_level_pct * config.entry_price * direction * skews.profitSkew
+      )
+
+      // Calculate profit for this level: (exit - entry) * level_size * direction
+      const levelProfit = (profitPrice - accumulatePrice) * config.level_size / accumulatePrice * direction
+      totalProfit += levelProfit
+    }
+
+    return totalProfit
   }
 
   const strategyInfos = [
@@ -130,6 +186,28 @@ export default function LevelsPreview({
           <span className="ml-2 text-red-300 font-medium">
             ${calculateFinalStopLossLevel().toLocaleString()}
           </span>
+        </div>
+      </div>
+
+      {/* Risk/Reward Analysis */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 p-4 bg-dark-200 rounded-lg">
+        <div className="text-center">
+          <div className="text-xs text-gray-400 mb-1">Maximum Loss Scenario</div>
+          <div className="text-2xl font-bold text-danger">
+            -${Math.abs(calculateMaximumLoss()).toLocaleString()}
+          </div>
+          <div className="text-xs text-gray-400 mt-1">
+            Total Risk: ${(config.level_size * config.level_number).toLocaleString()} invested
+          </div>
+        </div>
+        <div className="text-center">
+          <div className="text-xs text-gray-400 mb-1">Maximum Profit Scenario</div>
+          <div className="text-2xl font-bold text-primary">
+            +${calculateMaximumProfit().toLocaleString()}
+          </div>
+          <div className="text-xs text-gray-400 mt-1">
+            Risk/Reward Ratio: {(calculateMaximumProfit() / Math.abs(calculateMaximumLoss())).toFixed(2)}:1
+          </div>
         </div>
       </div>
 
