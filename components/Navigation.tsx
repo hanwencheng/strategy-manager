@@ -10,12 +10,14 @@ import {
   ChevronLeft,
   ChevronRight,
   BarChart3,
-  Cog
+  Cog,
+  TrendingUp
 } from 'lucide-react'
 import EnvironmentStatus from './EnvironmentStatus'
 
 const navItems = [
   { href: '/strategy', label: 'Strategy', icon: BarChart3 },
+  { href: '/backtesting', label: 'Backtesting', icon: TrendingUp },
   { href: '/deployment', label: 'Deployment', icon: Rocket },
   { href: '/instances', label: 'Instances', icon: Activity },
   { href: '/portfolio', label: 'Portfolio', icon: Wallet },

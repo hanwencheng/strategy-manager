@@ -1,0 +1,441 @@
+'use client'
+
+import React, { useState } from 'react'
+
+interface BacktestingFormData {
+  // Market Configuration
+  connector_name: string
+  trading_pair: string
+
+  // Time Configuration
+  start_time: string
+  end_time: string
+
+  // Candles Configuration
+  candles_connector?: string
+  candles_trading_pair?: string
+  interval: string
+  candleInterval: string
+
+  // Bollinger Bands Parameters
+  bb_length: number
+  bb_std: number
+  bb_long_threshold: number
+  bb_short_threshold: number
+
+  // Grid Configuration
+  total_amount_quote: number
+  max_executors_per_side: number
+  accumulate_pct: number
+  profit_pct: number
+
+  // Stop Loss Configuration
+  stop_loss_pct: number
+  stop_loss_waiting_time_hours: number
+
+  // Advanced Configuration
+  initial_balance: number
+  fee_pct: number
+}
+
+interface BacktestingFormProps {
+  onSubmit: (data: BacktestingFormData) => void
+  isRunning: boolean
+}
+
+const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }) => {
+  const [formData, setFormData] = useState<BacktestingFormData>({
+    // Market Configuration
+    connector_name: 'binance',
+    trading_pair: 'BTC-USDT',
+
+    // Time Configuration (default to last 30 days)
+    start_time: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    end_time: new Date().toISOString().split('T')[0],
+
+    // Candles Configuration
+    interval: '1h',
+    candleInterval: '15min',
+
+    // Bollinger Bands Parameters
+    bb_length: 20,
+    bb_std: 2,
+    bb_long_threshold: 0.1,
+    bb_short_threshold: 0.9,
+
+    // Grid Configuration
+    total_amount_quote: 100,
+    max_executors_per_side: 5,
+    accumulate_pct: 0.002,
+    profit_pct: 0.001,
+
+    // Stop Loss Configuration
+    stop_loss_pct: 0.001,
+    stop_loss_waiting_time_hours: 12,
+
+    // Advanced Configuration
+    initial_balance: 1000,
+    fee_pct: 0.0006
+  })
+
+  const handleInputChange = (field: keyof BacktestingFormData, value: any) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }))
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    onSubmit(formData)
+  }
+
+  const intervals = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d']
+  const exchanges = ['binance', 'binance_perpetual', 'hyperliquid_perpetual']
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Market Configuration */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
+          Market Configuration
+        </h3>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Exchange
+          </label>
+          <select
+            value={formData.connector_name}
+            onChange={(e) => handleInputChange('connector_name', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {exchanges.map(exchange => (
+              <option key={exchange} value={exchange}>
+                {exchange.charAt(0).toUpperCase() + exchange.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Trading Pair
+          </label>
+          <input
+            type="text"
+            value={formData.trading_pair}
+            onChange={(e) => handleInputChange('trading_pair', e.target.value.toUpperCase())}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="BTC-USDT"
+          />
+        </div>
+      </div>
+
+      {/* Time Configuration */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
+          Time Period
+        </h3>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Start Date
+            </label>
+            <input
+              type="date"
+              value={formData.start_time}
+              onChange={(e) => handleInputChange('start_time', e.target.value)}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              End Date
+            </label>
+            <input
+              type="date"
+              value={formData.end_time}
+              onChange={(e) => handleInputChange('end_time', e.target.value)}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Backtesting Interval
+          </label>
+          <select
+            value={formData.candleInterval}
+            onChange={(e) => handleInputChange('candleInterval', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {intervals.map(candleInterval => (
+              <option key={candleInterval} value={candleInterval}>
+                {candleInterval}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Candle Interval
+          </label>
+          <select
+            value={formData.interval}
+            onChange={(e) => handleInputChange('interval', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {intervals.map(interval => (
+              <option key={interval} value={interval}>
+                {interval}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Bollinger Bands Parameters */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
+          Bollinger Bands
+        </h3>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              BB Length
+            </label>
+            <input
+              type="number"
+              value={formData.bb_length}
+              onChange={(e) => handleInputChange('bb_length', parseInt(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="5"
+              max="50"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              BB Standard Deviation
+            </label>
+            <input
+              type="number"
+              value={formData.bb_std}
+              onChange={(e) => handleInputChange('bb_std', parseFloat(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="0"
+              max="10"
+              step="0.1"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Long Threshold (Oversold)
+              <span className="text-xs text-gray-500 block">BBP &lt; threshold triggers BUY</span>
+            </label>
+            <input
+              type="number"
+              value={formData.bb_long_threshold}
+              onChange={(e) => handleInputChange('bb_long_threshold', parseFloat(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="0"
+              max="1"
+              step="0.01"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Short Threshold (Overbought)
+              <span className="text-xs text-gray-500 block">BBP &gt; threshold triggers SELL</span>
+            </label>
+            <input
+              type="number"
+              value={formData.bb_short_threshold}
+              onChange={(e) => handleInputChange('bb_short_threshold', parseFloat(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="0"
+              max="1"
+              step="0.01"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Grid Configuration */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
+          Dynamic Grid Configuration
+        </h3>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Total Amount (Quote)
+            </label>
+            <input
+              type="number"
+              value={formData.total_amount_quote}
+              onChange={(e) => handleInputChange('total_amount_quote', parseFloat(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="1"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Max Executors Per Side
+            </label>
+            <input
+              type="number"
+              value={formData.max_executors_per_side}
+              onChange={(e) => handleInputChange('max_executors_per_side', parseInt(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="1"
+              max="20"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Accumulate % (Grid Spacing)
+            </label>
+            <input
+              type="number"
+              value={formData.accumulate_pct * 100}
+              onChange={(e) => handleInputChange('accumulate_pct', parseFloat(e.target.value) / 100)}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="0"
+              max="1"
+              step="0.0001"
+            />
+            <span className="text-xs text-gray-500">Current: {(formData.accumulate_pct * 100).toFixed(4)}%</span>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Profit % (Take Profit)
+            </label>
+            <input
+              type="number"
+              value={formData.profit_pct * 100}
+              onChange={(e) => handleInputChange('profit_pct', parseFloat(e.target.value) / 100)}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              step="0.0001"
+            />
+            <span className="text-xs text-gray-500">Current: {(formData.profit_pct * 100).toFixed(4)}%</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Stop Loss Configuration */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
+          Risk Management
+        </h3>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Stop Loss %
+            </label>
+            <input
+              type="number"
+              value={formData.stop_loss_pct * 100}
+              onChange={(e) => handleInputChange('stop_loss_pct', parseFloat(e.target.value) / 100)}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              step="0.0001"
+            />
+            <span className="text-xs text-gray-500">Current: {(formData.stop_loss_pct * 100).toFixed(4)}%</span>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Stop Loss Wait (Hours)
+            </label>
+            <input
+              type="number"
+              value={formData.stop_loss_waiting_time_hours}
+              onChange={(e) => handleInputChange('stop_loss_waiting_time_hours', parseFloat(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="0"
+              max="168"
+              step="0.5"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Advanced Configuration */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
+          Advanced Settings
+        </h3>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Initial Balance
+            </label>
+            <input
+              type="number"
+              value={formData.initial_balance}
+              onChange={(e) => handleInputChange('initial_balance', parseFloat(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="100"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Trading Fee %
+            </label>
+            <input
+              type="number"
+              value={formData.fee_pct * 100}
+              onChange={(e) => handleInputChange('fee_pct', parseFloat(e.target.value) / 100)}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              min="0"
+              max="1"
+              step="0.0001"
+            />
+            <span className="text-xs text-gray-500">Current: {(formData.fee_pct * 100).toFixed(4)}%</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Submit Button */}
+      <button
+        type="submit"
+        disabled={isRunning}
+        className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
+          isRunning
+            ? 'bg-gray-400 text-gray-700 cursor-not-allowed'
+            : 'bg-blue-600 hover:bg-blue-700 text-white'
+        }`}
+      >
+        {isRunning ? (
+          <div className="flex items-center justify-center">
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+            Running Backtest...
+          </div>
+        ) : (
+          'Run Backtest'
+        )}
+      </button>
+    </form>
+  )
+}
+
+export default BacktestingForm
