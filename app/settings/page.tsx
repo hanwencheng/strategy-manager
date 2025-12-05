@@ -243,13 +243,13 @@ export default function SettingsPage() {
                 <button
                   onClick={() => handleTestConnection(config.currentEnvironment)}
                   disabled={testing === config.currentEnvironment}
-                  className="px-3 py-1 bg-secondary text-white rounded hover:bg-secondary/80 disabled:opacity-50 text-xs"
+                  className="px-3 py-1 bg-secondary text-black rounded hover:bg-secondary/80 disabled:opacity-50 text-xs"
                 >
                   {testing === config.currentEnvironment ? <RefreshCw className="animate-spin" size={12} /> : 'Test'}
                 </button>
                 <button
                   onClick={handleDownloadEnv}
-                  className="px-3 py-1 bg-accent text-white rounded hover:bg-accent/80 text-xs"
+                  className="px-3 py-1 bg-accent text-black rounded hover:bg-accent/80 text-xs"
                   title="Download .env.local"
                 >
                   <Download size={12} />
@@ -265,7 +265,7 @@ export default function SettingsPage() {
             <h2 className="text-xl font-semibold text-light">Available Environments</h2>
             <button
               onClick={() => setShowAddForm(true)}
-              className="flex items-center space-x-2 px-4 py-2 bg-primary text-white rounded hover:bg-primary/80"
+              className="flex items-center space-x-2 px-4 py-2 bg-primary text-black rounded hover:bg-primary/80"
             >
               <Plus size={16} />
               <span>Add Environment</span>
@@ -379,7 +379,7 @@ export default function SettingsPage() {
                     {config.currentEnvironment !== key && (
                       <button
                         onClick={() => handleSwitchEnvironment(key)}
-                        className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/80 transition-colors"
+                        className="px-4 py-2 bg-primary text-black rounded hover:bg-primary/80 transition-colors"
                       >
                         Switch
                       </button>
@@ -388,7 +388,7 @@ export default function SettingsPage() {
                     <button
                       onClick={() => handleTestConnection(key)}
                       disabled={testing === key}
-                      className="px-4 py-2 bg-secondary text-white rounded hover:bg-secondary/80 transition-colors disabled:opacity-50 flex items-center justify-center"
+                      className="px-4 py-2 bg-secondary text-black rounded hover:bg-secondary/80 transition-colors disabled:opacity-50 flex items-center justify-center"
                     >
                       {testing === key ? (
                         <RefreshCw size={16} className="animate-spin" />
@@ -482,13 +482,13 @@ export default function SettingsPage() {
               <button
                 onClick={handleAddEnvironment}
                 disabled={!newEnv.name || !newEnv.url}
-                className="px-6 py-2 bg-primary text-white rounded hover:bg-primary/80 transition-colors disabled:opacity-50"
+                className="px-6 py-2 bg-primary text-black rounded hover:bg-primary/80 transition-colors disabled:opacity-50"
               >
                 Add Environment
               </button>
               <button
                 onClick={() => setShowAddForm(false)}
-                className="px-6 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 transition-colors"
+                className="px-6 py-2 bg-gray-600 text-black rounded hover:bg-gray-700 transition-colors"
               >
                 Cancel
               </button>
@@ -502,14 +502,14 @@ export default function SettingsPage() {
           <div className="flex space-x-3">
             <button
               onClick={refreshFromEnv}
-              className="px-4 py-2 bg-secondary text-white rounded hover:bg-secondary/80 transition-colors"
+              className="px-4 py-2 bg-secondary text-black rounded hover:bg-secondary/80 transition-colors"
               title="Refresh credentials from .env.local file"
             >
               Sync from .env.local
             </button>
             <button
               onClick={reset}
-              className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-gray-600 text-black rounded hover:bg-gray-700 transition-colors"
             >
               Reset to Defaults
             </button>

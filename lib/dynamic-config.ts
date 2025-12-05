@@ -1,6 +1,3 @@
-// Dynamic API Configuration Manager
-'use client'
-
 export interface ApiEnvironment {
   name: string
   url: string
@@ -18,11 +15,41 @@ export interface DynamicConfigState {
 
 
 // Get default environments with centralized credentials
-const getDefaultEnvironments = (): Record<string, ApiEnvironment> => {
-  // Use NEXT_PUBLIC_ prefixed environment variables that are available on client-side
-  const remoteUrl = process.env.NEXT_PUBLIC_HUMMINGBOT_API_URL || 'http://localhost:8000'
-  const remoteUsername = process.env.NEXT_PUBLIC_HUMMINGBOT_API_USERNAME || 'admin'
-  const remotePassword = process.env.NEXT_PUBLIC_HUMMINGBOT_API_PASSWORD || 'admin'
+const getDefaultEnvironments = async (): Promise<Record<string, ApiEnvironment>> => {
+  // Check if we're on client or server side
+  const isClientSide = typeof window !== 'undefined'
+
+  let remoteUrl = process.env.NEXT_PUBLIC_HUMMINGBOT_API_URL || 'http://localhost:8000'
+  let remoteUsername = 'admin'
+  let remotePassword = 'admin'
+  let singaporeUrl = 'http://15.235.212.36:8000'
+  let singaporeUsername = 'admin'
+  let singaporePassword = 'admin'
+
+  if (isClientSide) {
+    // Client-side: fetch from API endpoint
+    try {
+      const response = await fetch('/api/config')
+      if (response.ok) {
+        const config = await response.json()
+        remoteUrl = config.remote.url
+        remoteUsername = config.remote.username
+        remotePassword = config.remote.password
+        singaporeUrl = config.singapore.url
+        singaporeUsername = config.singapore.username
+        singaporePassword = config.singapore.password
+      }
+    } catch (error) {
+      console.warn('Failed to fetch server config, using defaults:', error)
+    }
+  } else {
+    // Server-side: use environment variables directly
+    remoteUsername = process.env.HUMMINGBOT_API_USERNAME || 'admin'
+    remotePassword = process.env.HUMMINGBOT_API_PASSWORD || 'admin'
+    singaporeUrl = process.env.REMOTE_SERVER_2_URL || 'http://15.235.212.36:8000'
+    singaporeUsername = process.env.REMOTE_SERVER_2_USERNAME || 'admin'
+    singaporePassword = process.env.REMOTE_SERVER_2_PASSWORD || 'admin'
+  }
 
   return {
     local: {
@@ -39,6 +66,13 @@ const getDefaultEnvironments = (): Record<string, ApiEnvironment> => {
       username: remoteUsername,
       password: remotePassword,
       description: 'Remote production server'
+    },
+    singapore: {
+      name: 'Singapore Server',
+      url: singaporeUrl,
+      username: singaporeUsername,
+      password: singaporePassword,
+      description: 'Singapore production server'
     }
   }
 }
@@ -52,14 +86,41 @@ const STORAGE_KEY = 'hummingbot_dynamic_config'
 class DynamicConfigManager {
   private state: DynamicConfigState
   private listeners: Set<(config: DynamicConfigState) => void> = new Set()
+  private initialized = false
 
   constructor() {
-    // Initialize default environments
-    DEFAULT_ENVIRONMENTS = getDefaultEnvironments()
-    this.state = this.loadFromStorage()
+    // Initialize with basic state, will be updated with proper env vars
+    this.state = this.getBasicDefaultState()
 
-    // Always sync with current environment variables on startup
-    this.syncWithCurrentEnv()
+    // Initialize asynchronously
+    this.initialize()
+  }
+
+  private async initialize() {
+    if (this.initialized) return
+
+    try {
+      // Get environments with proper credentials
+      DEFAULT_ENVIRONMENTS = await getDefaultEnvironments()
+
+      // Load from storage and sync
+      this.state = this.loadFromStorage()
+      await this.syncWithCurrentEnv()
+
+      this.initialized = true
+      this.notifyListeners()
+    } catch (error) {
+      console.error('Failed to initialize dynamic config:', error)
+      // Continue with defaults
+      this.initialized = true
+    }
+  }
+
+  // Ensure initialization before operations
+  private async ensureInitialized() {
+    if (!this.initialized) {
+      await this.initialize()
+    }
   }
 
   // Load configuration from localStorage
@@ -85,11 +146,45 @@ class DynamicConfigManager {
     return this.getDefaultState()
   }
 
+  // Get basic default state (synchronous, with minimal data)
+  private getBasicDefaultState(): DynamicConfigState {
+    const basicEnvironments = {
+      local: {
+        name: 'Local Development',
+        url: 'http://localhost:8000',
+        username: 'admin',
+        password: 'admin',
+        description: 'Local Hummingbot API server',
+        isDefault: true
+      },
+      remote: {
+        name: 'Remote Server',
+        url: process.env.NEXT_PUBLIC_HUMMINGBOT_API_URL || 'http://localhost:8000',
+        username: 'admin',
+        password: 'admin',
+        description: 'Remote production server'
+      },
+      singapore: {
+        name: 'Singapore Server',
+        url: 'http://15.235.212.36:8000',
+        username: 'admin',
+        password: 'admin',
+        description: 'Singapore production server'
+      }
+    }
+
+    return {
+      currentEnvironment: 'local',
+      environments: basicEnvironments,
+      lastSwitched: Date.now()
+    }
+  }
+
   // Get default configuration state
   private getDefaultState(): DynamicConfigState {
     // Ensure DEFAULT_ENVIRONMENTS is initialized
     if (!DEFAULT_ENVIRONMENTS) {
-      DEFAULT_ENVIRONMENTS = getDefaultEnvironments()
+      return this.getBasicDefaultState()
     }
 
     return {
@@ -127,6 +222,12 @@ class DynamicConfigManager {
 
   // Get all environments
   getEnvironments(): Record<string, ApiEnvironment> {
+    return { ...this.state.environments }
+  }
+
+  // Get environments with proper initialization
+  async getEnvironmentsAsync(): Promise<Record<string, ApiEnvironment>> {
+    await this.ensureInitialized()
     return { ...this.state.environments }
   }
 
@@ -333,8 +434,8 @@ HUMMINGBOT_API_PASSWORD=${env.password}
     if (typeof window === 'undefined') return
 
     const envUrl = process.env.NEXT_PUBLIC_HUMMINGBOT_API_URL
-    const envUsername = process.env.NEXT_PUBLIC_HUMMINGBOT_API_USERNAME || 'admin'
-    const envPassword = process.env.NEXT_PUBLIC_HUMMINGBOT_API_PASSWORD || 'admin'
+    const envUsername = process.env.HUMMINGBOT_API_USERNAME || 'admin'
+    const envPassword = process.env.HUMMINGBOT_API_PASSWORD || 'admin'
 
     if (envUrl && !envUrl.includes('localhost')) {
       const envKey = 'imported'
@@ -351,37 +452,22 @@ HUMMINGBOT_API_PASSWORD=${env.password}
   }
 
   // Sync with current environment variables (called on startup)
-  private syncWithCurrentEnv(): void {
-    const currentRemoteUrl = process.env.NEXT_PUBLIC_HUMMINGBOT_API_URL || 'http://localhost:8000'
-    const currentRemoteUsername = process.env.NEXT_PUBLIC_HUMMINGBOT_API_USERNAME || 'admin'
-    const currentRemotePassword = process.env.NEXT_PUBLIC_HUMMINGBOT_API_PASSWORD || 'admin'
+  private async syncWithCurrentEnv(): Promise<void> {
+    // Get fresh environment data
+    const freshEnvironments = await getDefaultEnvironments()
 
-    // Always update remote environment with current env vars
-    if (this.state.environments.remote) {
-      this.state.environments.remote = {
-        ...this.state.environments.remote,
-        url: currentRemoteUrl,
-        username: currentRemoteUsername,
-        password: currentRemotePassword
-      }
-    }
-
-    // Also ensure local environment has correct defaults
-    if (this.state.environments.local) {
-      this.state.environments.local = {
-        ...this.state.environments.local,
-        url: 'http://localhost:8000',
-        username: 'admin',
-        password: 'admin'
-      }
+    // Update state with fresh data
+    this.state.environments = {
+      ...this.state.environments,
+      ...freshEnvironments
     }
 
     this.saveToStorage()
   }
 
   // Refresh environment credentials from current process.env (manual sync)
-  refreshFromEnv(): void {
-    this.syncWithCurrentEnv()
+  async refreshFromEnv(): Promise<void> {
+    await this.syncWithCurrentEnv()
     this.notifyListeners()
   }
 
@@ -402,6 +488,12 @@ export function useDynamicConfig() {
 
   React.useEffect(() => {
     const unsubscribe = dynamicConfig.subscribe(setConfig)
+
+    // Ensure initialization on mount to get proper credentials
+    dynamicConfig.getEnvironmentsAsync().then(() => {
+      setConfig(dynamicConfig.getState())
+    })
+
     return unsubscribe
   }, [])
 
@@ -409,6 +501,7 @@ export function useDynamicConfig() {
     config,
     currentEnvironment: dynamicConfig.getCurrentEnvironment(),
     environments: dynamicConfig.getEnvironments(),
+    getEnvironmentsAsync: dynamicConfig.getEnvironmentsAsync.bind(dynamicConfig),
     switchEnvironment: dynamicConfig.switchEnvironment.bind(dynamicConfig),
     setEnvironment: dynamicConfig.setEnvironment.bind(dynamicConfig),
     removeEnvironment: dynamicConfig.removeEnvironment.bind(dynamicConfig),
