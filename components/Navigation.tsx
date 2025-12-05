@@ -36,7 +36,7 @@ export default function Navigation() {
           {!collapsed && (
             <div className="flex flex-col">
               <h1 className="text-xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-                Wildmeta
+                CryptoMind
               </h1>
               <p className="text-sm text-gray-400">Strategy Manager</p>
             </div>

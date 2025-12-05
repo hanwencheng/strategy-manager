@@ -55,7 +55,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
 
     // Candles Configuration
     interval: '1h',
-    candleInterval: '15min',
+    candleInterval: '15m',
 
     // Bollinger Bands Parameters
     bb_length: 20,

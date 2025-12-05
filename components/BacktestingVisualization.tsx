@@ -251,7 +251,67 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
     }
   }, [data.results, data.executors, timelineData])
 
-  // Prepare candlestick chart data with executors
+  // Enhanced executors data processing
+  const enhancedExecutors = useMemo(() => {
+    return (data.executors || []).map(executor => {
+      const customInfo = executor.custom_info || {}
+      const config = executor.config || {}
+
+      // Determine if filled or unfilled
+      const filledAmountQuote = parseFloat(executor.filled_amount_quote || 0)
+      const isFilled = filledAmountQuote > 0
+
+      // Get side information: 1 = BUY, 2 = SELL
+      const sideValue = executor.side
+      const sideText = sideValue === 1 ? "BUY" : "SELL"
+
+      // Get close type name for better readability
+      const closeTypeMap = {
+        0: "CANCELLED",
+        1: "FILLED",
+        2: "FAILED",
+        3: "TAKE_PROFIT",
+        4: "STOP_LOSS",
+        5: "TIME_LIMIT",
+        6: "TRAILING_STOP",
+        7: "EARLY_STOP"
+      }
+      const closeTypeName = closeTypeMap[executor.close_type] || `UNKNOWN_${executor.close_type}`
+
+      // Extract price information
+      const entryPrice = parseFloat(config.entry_price || 0)
+      const currentPositionAvgPrice = parseFloat(customInfo.current_position_average_price || 0)
+      const closePrice = parseFloat(customInfo.close_price || 0)
+
+      return {
+        ...executor,
+        // Enhanced classification
+        is_filled: isFilled,
+        executor_type: isFilled ? "FILLED_TRADE" : "UNFILLED_ORDER",
+        side_text: sideText,
+        close_type_name: closeTypeName,
+
+        // Price information
+        entry_price: entryPrice,
+        limit_order_price: currentPositionAvgPrice, // For unfilled: limit price; for filled: actual fill price
+        close_price: closePrice,
+        display_price: currentPositionAvgPrice,
+
+        // Metrics
+        filled_amount_quote: filledAmountQuote,
+        net_pnl_quote: parseFloat(executor.net_pnl_quote || 0),
+        net_pnl_pct: parseFloat(executor.net_pnl_pct || 0),
+
+        // Visualization properties
+        color: isFilled
+          ? (parseFloat(executor.net_pnl_quote || 0) > 0 ? "green" : "red")
+          : (sideValue === 1 ? "blue" : "orange"),
+        marker_type: isFilled ? "trade_segment" : "order_marker"
+      }
+    })
+  }, [data.executors])
+
+  // Prepare candlestick chart data with enhanced executors
   const candlestickChartData = useMemo(() => {
     if (!candlesData || candlesData.length === 0) {
       return {
@@ -274,28 +334,52 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       candlestickData = candlestickData.slice(0, endIndex + 1)
     }
 
-    // Prepare executor points for overlay
-    let buyExecutors = (data.executors || [])
-      .filter(executor => executor.side === 1 && executor.timestamp)
+    // Separate filled and unfilled executors for different visualization
+    let filledBuyTrades = enhancedExecutors
+      .filter(executor => executor.is_filled && executor.side === 1 && executor.timestamp)
       .map(executor => ({
         x: executor.timestamp * 1000,
-        y: executor.config?.entry_price || executor.custom_info?.current_position_average_price
+        y: executor.limit_order_price,
+        executor: executor
       }))
       .filter(point => point.y)
 
-    let sellExecutors = (data.executors || [])
-      .filter(executor => executor.side === 0 && executor.close_timestamp)
+    let filledSellTrades = enhancedExecutors
+      .filter(executor => executor.is_filled && executor.side === 1 && executor.close_timestamp)
       .map(executor => ({
         x: executor.close_timestamp * 1000,
-        y: executor.custom_info?.close_price
+        y: executor.close_price,
+        executor: executor
+      }))
+      .filter(point => point.y)
+
+    let unfilledBuyOrders = enhancedExecutors
+      .filter(executor => !executor.is_filled && executor.side === 1 && executor.timestamp)
+      .map(executor => ({
+        x: executor.timestamp * 1000,
+        y: executor.limit_order_price,
+        executor: executor
+      }))
+      .filter(point => point.y)
+
+    let unfilledSellOrders = enhancedExecutors
+      .filter(executor => !executor.is_filled && executor.side === 2 && executor.timestamp)
+      .map(executor => ({
+        x: executor.timestamp * 1000,
+        y: executor.limit_order_price,
+        executor: executor
       }))
       .filter(point => point.y)
 
     // Filter executors for animation
     if (isAnimating && candlestickData.length > 0) {
       const endTime = candlestickData[candlestickData.length - 1].x
-      buyExecutors = buyExecutors.filter(point => point.x <= endTime)
-      sellExecutors = sellExecutors.filter(point => point.x <= endTime)
+      const filterByTime = (points) => points.filter(point => point.x <= endTime)
+
+      filledBuyTrades = filterByTime(filledBuyTrades)
+      filledSellTrades = filterByTime(filledSellTrades)
+      unfilledBuyOrders = filterByTime(unfilledBuyOrders)
+      unfilledSellOrders = filterByTime(unfilledSellOrders)
     }
 
     const datasets = [
@@ -316,28 +400,52 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       },
       {
         type: 'scatter' as const,
-        label: 'Buy Orders',
-        data: buyExecutors,
-        backgroundColor: 'rgba(34, 197, 94, 0.8)',
+        label: 'Filled Buy Trades',
+        data: filledBuyTrades.map(point => ({ x: point.x, y: point.y })),
+        backgroundColor: 'rgba(34, 197, 94, 0.9)',
         borderColor: 'rgb(34, 197, 94)',
-        pointRadius: 6,
-        pointHoverRadius: 8,
-        showLine: false
+        pointRadius: 8,
+        pointHoverRadius: 10,
+        showLine: false,
+        pointStyle: 'circle'
       },
       {
         type: 'scatter' as const,
-        label: 'Sell Orders',
-        data: sellExecutors,
-        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+        label: 'Filled Sell Trades',
+        data: filledSellTrades.map(point => ({ x: point.x, y: point.y })),
+        backgroundColor: 'rgba(239, 68, 68, 0.9)',
         borderColor: 'rgb(239, 68, 68)',
+        pointRadius: 8,
+        pointHoverRadius: 10,
+        showLine: false,
+        pointStyle: 'circle'
+      },
+      {
+        type: 'scatter' as const,
+        label: 'Unfilled Buy Orders',
+        data: unfilledBuyOrders.map(point => ({ x: point.x, y: point.y })),
+        backgroundColor: 'rgba(59, 130, 246, 0.7)',
+        borderColor: 'rgb(59, 130, 246)',
         pointRadius: 6,
         pointHoverRadius: 8,
-        showLine: false
+        showLine: false,
+        pointStyle: 'triangle'
+      },
+      {
+        type: 'scatter' as const,
+        label: 'Unfilled Sell Orders',
+        data: unfilledSellOrders.map(point => ({ x: point.x, y: point.y })),
+        backgroundColor: 'rgba(249, 115, 22, 0.7)',
+        borderColor: 'rgb(249, 115, 22)',
+        pointRadius: 6,
+        pointHoverRadius: 8,
+        showLine: false,
+        pointStyle: 'triangle'
       }
     ]
 
     return { datasets }
-  }, [candlesData, data.executors, isAnimating, animationProgress])
+  }, [candlesData, enhancedExecutors, isAnimating, animationProgress])
 
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
@@ -634,45 +742,179 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       {selectedTab === 'timeline' && (
         <div className="bg-white border border-gray-200 rounded-lg p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">
-            Performance Timeline
+            Executors Timeline
           </h3>
 
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+              <h4 className="text-sm font-medium text-green-800">Filled Trades</h4>
+              <p className="text-xl font-bold text-green-600">
+                {enhancedExecutors.filter(e => e.is_filled).length}
+              </p>
+            </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <h4 className="text-sm font-medium text-blue-800">Unfilled Orders</h4>
+              <p className="text-xl font-bold text-blue-600">
+                {enhancedExecutors.filter(e => !e.is_filled).length}
+              </p>
+            </div>
+            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
+              <h4 className="text-sm font-medium text-purple-800">Buy Orders</h4>
+              <p className="text-xl font-bold text-purple-600">
+                {enhancedExecutors.filter(e => e.side === 1).length}
+              </p>
+            </div>
+            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
+              <h4 className="text-sm font-medium text-orange-800">Sell Orders</h4>
+              <p className="text-xl font-bold text-orange-600">
+                {enhancedExecutors.filter(e => e.side === 2).length}
+              </p>
+            </div>
+          </div>
+
+          {/* Executors Table */}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Portfolio Value</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">P&L</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">BBP</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Side</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Entry Price</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Close Price</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Duration</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amount</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Net P&L</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Close Type</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {timelineData.slice(-50).map((item, index) => (
-                  <tr key={index} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
-                      {new Date(item.timestamp).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
-                      ${item.portfolio_value.toFixed(2)}
-                    </td>
-                    <td className={`px-6 py-4 whitespace-nowrap text-sm font-mono ${
-                      item.pnl >= 0 ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                      {item.pnl >= 0 ? '+' : ''}${item.pnl.toFixed(2)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
-                      ${item.price.toFixed(2)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
-                      {item.bbp.toFixed(3)}
-                    </td>
-                  </tr>
-                ))}
+                {enhancedExecutors
+                  .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+                  .map((executor, index) => {
+                    const createdTime = new Date((executor.timestamp || 0) * 1000)
+                    const closedTime = executor.close_timestamp ? new Date(executor.close_timestamp * 1000) : null
+                    const duration = executor.close_timestamp
+                      ? ((executor.close_timestamp - executor.timestamp) / 3600).toFixed(1) + 'h'
+                      : 'Ongoing'
+
+                    return (
+                      <tr
+                        key={executor.id || index}
+                        className={`hover:bg-gray-50 ${
+                          executor.is_filled
+                            ? executor.net_pnl_quote > 0
+                              ? 'bg-green-25'
+                              : 'bg-red-25'
+                            : 'bg-gray-25'
+                        }`}
+                      >
+                        <td className="px-4 py-4 whitespace-nowrap text-sm">
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            executor.is_filled
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}>
+                            {executor.is_filled ? (
+                              <>
+                                <span className="w-2 h-2 mr-1 bg-green-400 rounded-full"></span>
+                                Filled
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-2 h-2 mr-1 bg-blue-400 rounded-full"></span>
+                                Unfilled
+                              </>
+                            )}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm">
+                          <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+                            executor.side === 1
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-red-100 text-red-700'
+                          }`}>
+                            {executor.side_text}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
+                          <div>{createdTime.toLocaleDateString()}</div>
+                          <div className="text-xs text-gray-500">{createdTime.toLocaleTimeString()}</div>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
+                          ${(executor.entry_price || executor.limit_order_price || 0).toFixed(4)}
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm font-mono">
+                          {executor.close_price > 0 ? (
+                            <span className={executor.net_pnl_quote > 0 ? 'text-green-600' : 'text-red-600'}>
+                              ${executor.close_price.toFixed(4)}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-600">
+                          {duration}
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
+                          {executor.filled_amount_quote > 0
+                            ? `$${executor.filled_amount_quote.toFixed(2)}`
+                            : `$${(parseFloat(executor.amount || 0)).toFixed(2)}`
+                          }
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm font-mono">
+                          {executor.is_filled ? (
+                            <span className={`font-medium ${
+                              executor.net_pnl_quote > 0 ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              {executor.net_pnl_quote > 0 ? '+' : ''}${executor.net_pnl_quote.toFixed(2)}
+                              <div className="text-xs text-gray-500">
+                                ({executor.net_pnl_pct > 0 ? '+' : ''}{executor.net_pnl_pct.toFixed(2)}%)
+                              </div>
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-sm">
+                          <span className={`inline-flex items-center px-2 py-1 rounded text-xs ${
+                            executor.close_type_name === 'FILLED' || executor.close_type_name === 'TAKE_PROFIT'
+                              ? 'bg-green-100 text-green-700'
+                              : executor.close_type_name === 'STOP_LOSS'
+                              ? 'bg-red-100 text-red-700'
+                              : executor.close_type_name === 'CANCELLED'
+                              ? 'bg-gray-100 text-gray-700'
+                              : 'bg-yellow-100 text-yellow-700'
+                          }`}>
+                            {executor.close_type_name}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
               </tbody>
             </table>
           </div>
+
+          {/* Additional Info */}
+          {enhancedExecutors.length === 0 && (
+            <div className="text-center py-12">
+              <div className="text-gray-400 text-lg mb-2">📊</div>
+              <h3 className="text-sm font-medium text-gray-900 mb-1">No executors found</h3>
+              <p className="text-sm text-gray-500">
+                Run a backtest to see trading activity timeline
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
