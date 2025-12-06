@@ -1,10 +1,10 @@
-# Hummingbot Strategy Manager
+# CryptoMind Strategy Manager
 
-A Next.js web application for managing Hummingbot trading strategies with dynamic API configuration and real-time monitoring.
+A Next.js web application for managing CryptoMind trading strategies with dynamic API configuration and real-time monitoring.
 
 ## Overview
 
-This application provides a complete interface to interact with the Hummingbot API, featuring:
+This application provides a complete interface to interact with the Backend CryptoMind API, featuring:
 
 - **Strategy Configuration**: Create and manage trading strategy parameters
 - **Strategy Deployment**: Deploy strategies to trading accounts
@@ -13,15 +13,15 @@ This application provides a complete interface to interact with the Hummingbot A
 
 ## Prerequisites
 
-1. **Hummingbot API Running**: The backend API must be running at `http://localhost:8000`
+1. **CryptoMind API Running**: The backend API must be running at `http://localhost:8000`
 2. **Node.js**: Version 18+ required
-3. **Exchange Credentials**: Added to Hummingbot API for trading
+3. **Exchange Credentials**: Added to CryptoMind API for trading
 
 ## Quick Start
 
-### 1. Start Hummingbot API
+### 1. Start API
 
-First, ensure the Hummingbot API is running:
+First, ensure the API is running:
 
 ```bash
 cd /path/to/hummingbot-api
@@ -46,7 +46,7 @@ npm run dev
 
 The application will be available at: http://localhost:3000
 
-## Working with Hummingbot API
+## Working with API
 
 ### Authentication
 
@@ -54,7 +54,7 @@ The application uses Basic Authentication with default credentials:
 - **Username**: `admin`
 - **Password**: `admin`
 
-These credentials are configured in your Hummingbot API `.env` file.
+These credentials are configured in your API `.env` file.
 
 ### API Setup Workflow
 
@@ -146,14 +146,14 @@ curl -u admin:admin -X POST "http://localhost:8000/portfolio/state" \
 
 ### API Connection
 
-The app connects to Hummingbot API via API routes in `/app/api/hummingbot/`.
+The app connects to API via API routes in `/app/api/hummingbot/`.
 
 #### Local Development (Default)
 The application is configured to connect to `http://localhost:8000` by default.
 
 #### Remote API Configuration
 
-If your Hummingbot API is hosted remotely (e.g., `http://your-server:8000`), you can easily switch by updating the configuration:
+If your API is hosted remotely (e.g., `http://your-server:8000`), you can easily switch by updating the configuration:
 
 **Method 1: Environment Variables (Recommended)**
 
@@ -308,12 +308,12 @@ Each strategy uses level-based trading with configurable parameters.
 ### Common Issues
 
 **1. "Failed to load" errors**
-- Ensure Hummingbot API is running at http://localhost:8000
+- Ensure API is running at http://localhost:8000
 - Check API credentials (admin:admin)
 - Verify CORS settings
 
 **2. "No accounts found"**
-- Add exchange credentials via Hummingbot API
+- Add exchange credentials via API
 - Use `/accounts/add-credential` endpoint
 - Check account status in API
 
@@ -328,7 +328,7 @@ Each strategy uses level-based trading with configurable parameters.
 
 ### API Endpoints Used
 
-The application primarily uses these Hummingbot API endpoints:
+The application primarily uses these API endpoints:
 
 - `GET /accounts/` - List accounts
 - `POST /accounts/add-credential/` - Add exchange credentials
@@ -361,23 +361,22 @@ npm run type-check
 
 - **Frontend**: Next.js 14 with TypeScript
 - **Styling**: Tailwind CSS with dark theme
-- **API Communication**: REST API calls to Hummingbot API
+- **API Communication**: REST API calls to API
 - **State Management**: React useState hooks
 - **Authentication**: HTTP Basic Auth
 
 ## Security Notes
 
 - Default credentials are `admin:admin` - change these in production
-- API keys are stored encrypted in Hummingbot API
+- API keys are stored encrypted in API
 - Use HTTPS in production environments
 - Consider implementing additional authentication layers
 
 ## Support
 
 - **API Documentation**: http://localhost:8000/docs
-- **Hummingbot Docs**: https://docs.hummingbot.org
-- **API Issues**: Check Hummingbot API logs and status
+- **API Issues**: Check API logs and status
 
 ---
 
-For more advanced usage and API reference, see the Hummingbot API documentation at http://localhost:8000/docs when the API is running.
+For more advanced usage and API reference, see the API documentation at http://localhost:8000/docs when the API is running.
