@@ -52,7 +52,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
     trading_pair: 'BTC-USDT',
 
     // Time Configuration (default to last 30 days)
-    start_time: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    start_time: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     end_time: new Date().toISOString().split('T')[0],
 
     // Candles Configuration
@@ -69,13 +69,13 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
     total_amount_quote: 100,
     level_number: 5,
     accumulate_pct: 0.002,
-    profit_pct: 0.001,
+    profit_pct: 0.002,
     level_size: 1000,
-    cooldown_time: 300,
+    cooldown_time: 600,
 
     // Stop Loss Configuration
-    stop_loss_pct: 0.001,
-    stop_loss_waiting_time_hours: 12,
+    stop_loss_pct: 0.002,
+    stop_loss_waiting_time_hours: 4,
 
     // Advanced Configuration
     initial_balance: 1000,

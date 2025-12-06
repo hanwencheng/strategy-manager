@@ -331,6 +331,28 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
     })
   }, [data.executors])
 
+  // Calculate global price range for fixed y-axis
+  const priceRange = useMemo(() => {
+    if (!candlesData || candlesData.length === 0) {
+      return { min: 0, max: 100 }
+    }
+
+    let minPrice = Infinity
+    let maxPrice = -Infinity
+
+    candlesData.forEach(candle => {
+      minPrice = Math.min(minPrice, candle.low)
+      maxPrice = Math.max(maxPrice, candle.high)
+    })
+
+    // Add 2% padding to the range
+    const padding = (maxPrice - minPrice) * 0.02
+    return {
+      min: minPrice - padding,
+      max: maxPrice + padding
+    }
+  }, [candlesData])
+
   // Prepare candlestick chart data with enhanced executors
   const candlestickChartData = useMemo(() => {
     if (!candlesData || candlesData.length === 0) {
@@ -364,8 +386,18 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
 
         // For filled executors: entry_price is actual fill price, close_price is exit price
         // For unfilled executors: entry_price is limit order price, close_price is price when order closed
-        const entryPrice = parseFloat(executor.config?.entry_price || executor.custom_info?.current_position_average_price || 0)
-        const closePrice = parseFloat(isFilled ? executor.custom_info?.close_price : entryPrice)
+        const entryPrice = parseFloat(
+          executor.entry_price ||
+          executor.limit_order_price ||
+          executor.config?.entry_price ||
+          executor.custom_info?.current_position_average_price ||
+          0
+        )
+        const closePrice = parseFloat(
+          isFilled
+            ? (executor.close_price || executor.custom_info?.close_price || entryPrice)
+            : entryPrice
+        )
 
         return {
           id: executor.id,
@@ -381,52 +413,53 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
           closeType: executor.close_type
         }
       })
-      .filter(lifecycle => lifecycle.entryPrice > 0)
+      .filter(lifecycle => lifecycle.entryPrice > 0 && lifecycle.closePrice > 0)
 
-    // Create simplified lifecycle line datasets - all executors as thin lines
-    let executorLines = executorLifecycles.map((lifecycle, index) => ({
-      type: 'line' as const,
-      label: '', // No individual labels to reduce legend clutter
-      data: [
-        { x: lifecycle.startTime, y: lifecycle.entryPrice },
-        { x: lifecycle.endTime, y: lifecycle.closePrice }
-      ],
-      borderColor: lifecycle.netPnl > 0 ? 'rgba(49, 248, 31, 0.6)' : lifecycle.netPnl < 0 ?'rgba(239, 48, 10, 0.6)':'rgba(195, 189, 188, 0.6)' , // Golden yellow for profit, red for loss, gray for neutral
-      backgroundColor: 'transparent',
-      borderWidth: 2, // Thin lines for all
-      pointRadius: 0,
-      pointHoverRadius: 0,
-      showLine: true,
-      tension: 0,
-      interaction: {
-        intersect: false
-      }
-    }))
-
-
-    // Apply animation filtering
+    // Apply animation filtering first
     if (isAnimating && candlestickData.length > 0) {
       const currentTime = candlestickData[candlestickData.length - 1].x
 
-      // Filter lifecycles that have started
-      executorLifecycles = executorLifecycles.filter(lifecycle => lifecycle.startTime <= currentTime)
+      // Filter lifecycles that have started by the current animation time
+      const filteredLifecycles = executorLifecycles.filter(lifecycle => lifecycle.startTime <= currentTime)
 
-      // Update lines for animation - show partial progress
-      executorLines = executorLifecycles.map((lifecycle, index) => {
+      // Debug logging
+      if (filteredLifecycles.length > 0) {
+        console.log('Animation Debug:', {
+          currentTime: new Date(currentTime),
+          visibleExecutors: filteredLifecycles.length,
+          sampleExecutor: filteredLifecycles[0] ? {
+            startTime: new Date(filteredLifecycles[0].startTime),
+            endTime: new Date(filteredLifecycles[0].endTime),
+            entryPrice: filteredLifecycles[0].entryPrice,
+            closePrice: filteredLifecycles[0].closePrice
+          } : null
+        })
+      }
+
+      executorLifecycles = filteredLifecycles
+    }
+
+    // Create simplified lifecycle line datasets - show executors as they appear during animation
+    let executorLines = executorLifecycles.map((lifecycle, index) => {
+      // During animation, show partial progress for ongoing executions
+      if (isAnimating && candlestickData.length > 0) {
+        const currentTime = candlestickData[candlestickData.length - 1].x
         const effectiveEndTime = Math.min(lifecycle.endTime, currentTime)
         const isOngoing = lifecycle.endTime > currentTime
-        const currentPrice = isOngoing ? lifecycle.entryPrice : lifecycle.closePrice
+
+        // For ongoing executions, show current progress; for completed ones, show full lifecycle
+        const endPrice = isOngoing ? lifecycle.entryPrice : lifecycle.closePrice
 
         return {
           type: 'line' as const,
           label: '',
           data: [
             { x: lifecycle.startTime, y: lifecycle.entryPrice },
-            { x: effectiveEndTime, y: currentPrice }
+            { x: effectiveEndTime, y: endPrice }
           ],
-          borderColor: lifecycle.netPnl > 0 ? 'rgba(112, 237, 40, 0.6)' : lifecycle.netPnl < 0 ?'rgba(239, 48, 10, 0.6)':'rgba(195, 189, 188, 0.6)' ,
+          borderColor: lifecycle.netPnl > 0 ? 'rgba(49, 248, 31, 0.6)' : lifecycle.netPnl < 0 ?'rgba(239, 48, 10, 0.6)':'rgba(195, 189, 188, 0.6)',
           backgroundColor: 'transparent',
-          borderWidth: 1,
+          borderWidth: 2,
           pointRadius: 0,
           pointHoverRadius: 0,
           showLine: true,
@@ -435,9 +468,28 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
             intersect: false
           }
         }
-      })
-
-    }
+      } else {
+        // When not animating, show complete lifecycles
+        return {
+          type: 'line' as const,
+          label: '', // No individual labels to reduce legend clutter
+          data: [
+            { x: lifecycle.startTime, y: lifecycle.entryPrice },
+            { x: lifecycle.endTime, y: lifecycle.closePrice }
+          ],
+          borderColor: lifecycle.netPnl > 0 ? 'rgba(49, 248, 31, 0.6)' : lifecycle.netPnl < 0 ?'rgba(239, 48, 10, 0.6)':'rgba(195, 189, 188, 0.6)' ,
+          backgroundColor: 'transparent',
+          borderWidth: 2, // Thin lines for all
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          showLine: true,
+          tension: 0,
+          interaction: {
+            intersect: false
+          }
+        }
+      }
+    })
 
     const datasets = [
       // Candlestick chart
@@ -462,7 +514,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
     ]
 
     return { datasets }
-  }, [candlesData, data.executors, isAnimating, animationProgress])
+  }, [candlesData, data.executors, isAnimating, animationProgress, priceRange])
 
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
@@ -676,7 +728,9 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                         title: {
                           display: true,
                           text: 'Price (USDT)'
-                        }
+                        },
+                        min: priceRange.min,
+                        max: priceRange.max
                       }
                     },
                     plugins: {
