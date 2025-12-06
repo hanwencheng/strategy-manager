@@ -594,7 +594,7 @@ export default function DeploymentPage() {
                             <div className="text-sm text-gray-400 mt-1 space-y-1">
                               {accountConnectors.map(acc => (
                                 <div key={acc.connector} className="flex items-center justify-between">
-                                  <span>Connector: {acc.connector}</span>
+                                  <span>Connector: Aster</span>
                                   {acc.apiKey && (
                                     <span className="font-mono text-xs text-gray-500">Key: {acc.apiKey}</span>
                                   )}
@@ -607,7 +607,7 @@ export default function DeploymentPage() {
                             {accountConnectors.map((account, index) => (
                               <div key={index} className="flex items-center space-x-1">
                                 {getAccountStatus(account)}
-                                <span className="text-xs text-gray-500">{account.connector}</span>
+                                <span className="text-xs text-gray-500">Aster</span>
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation()
@@ -934,7 +934,7 @@ export default function DeploymentPage() {
                 </div>
 
                 {/* Connector Name */}
-                <div>
+                {/* <div>
                   <label className="block text-sm font-medium text-gray-300 mb-2">
                     Connector
                   </label>
@@ -944,7 +944,7 @@ export default function DeploymentPage() {
                     onChange={(e) => handleConfigFieldChange('connector_name', e.target.value)}
                     className="w-full"
                   />
-                </div>
+                </div> */}
               </div>
 
               {/* Preview Calculation */}

@@ -154,7 +154,6 @@ export default function PortfolioPage() {
             positionsData = positions.data || []
           }
 
-          // Load orders directly from Hyperliquid API for accounts with credentials
           let allOrdersData = []
           for (const account of accountsList) {
             if (account.connector === 'hyperliquid_perpetual') {
@@ -474,7 +473,6 @@ export default function PortfolioPage() {
                     <h3 className="text-xl font-semibold text-light">
                       {portfolio.account_name}
                     </h3>
-                    <p className="text-gray-400">{portfolio.connector_name}</p>
                   </div>
                   <div className="flex items-center space-x-2">
                     {getStatusIcon(portfolio.status)}
