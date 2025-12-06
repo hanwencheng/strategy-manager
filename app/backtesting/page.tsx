@@ -47,9 +47,10 @@ export default function BacktestingPage() {
         bb_short_threshold: formData.bb_short_threshold,
 
         // Grid Configuration
-        level_number: formData.max_executors_per_side,
-        level_size: formData.total_amount_quote / formData.max_executors_per_side,
+        level_number: formData.level_number,
+        level_size: formData.level_size,
         accumulate_pct: formData.accumulate_pct,
+        cooldown_time: formData.cooldown_time,
         profit_pct: formData.profit_pct,
         stop_loss_pct: formData.stop_loss_pct,
 
@@ -123,10 +124,10 @@ export default function BacktestingPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+      <div className="space-y-8">
         {/* Configuration Panel */}
-        <div className="xl:col-span-1">
-          <div className="bg-white shadow-lg rounded-lg p-6 sticky top-4">
+        <div className="w-full">
+          <div className="bg-white shadow-lg rounded-lg p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
               Strategy Configuration
             </h2>
@@ -138,7 +139,7 @@ export default function BacktestingPage() {
         </div>
 
         {/* Results Panel */}
-        <div className="xl:col-span-2">
+        <div className="w-full">
           <div className="bg-white shadow-lg rounded-lg p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
               Backtest Results
@@ -147,7 +148,7 @@ export default function BacktestingPage() {
             {result.processing && (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
                   <p className="text-gray-600">Running backtest...</p>
                   <p className="text-sm text-gray-500 mt-2">This may take a few moments</p>
                 </div>

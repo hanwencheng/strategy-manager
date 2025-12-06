@@ -8,11 +8,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        primary: '#AEFEC3',
-        secondary: '#91F4B5',
-        accent: '#FEE45D',
-        warning: '#FFFF49',
+        primary: '#F1B90A',
+        secondary: '#E6A800',
+        accent: '#FDB400',
+        warning: '#FF8C00',
         danger: '#DA373B',
+        success: '#91F4B5',
         light: '#FFFFFF',
         dark: {
           100: '#1a1a1a',
@@ -26,8 +27,8 @@ module.exports = {
         'poppins': ['Poppins', 'sans-serif'],
       },
       backgroundImage: {
-        'gradient-primary': 'linear-gradient(135deg, #AEFEC3 0%, #91F4B5 100%)',
-        'gradient-accent': 'linear-gradient(135deg, #FEE45D 0%, #FFFF49 100%)',
+        'gradient-primary': 'linear-gradient(135deg, #F1B90A 0%, #E6A800 100%)',
+        'gradient-accent': 'linear-gradient(135deg, #FDB400 0%, #FF8C00 100%)',
       }
     },
   },

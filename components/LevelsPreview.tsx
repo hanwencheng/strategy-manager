@@ -171,7 +171,7 @@ export default function LevelsPreview({
         </div>
         <div>
           <span className="text-gray-400">Final Accumulate:</span>
-          <span className="ml-2 text-blue-300 font-medium">
+          <span className="ml-2 text-yellow-300 font-medium">
             ${calculateFinalAccumulatePrice().toLocaleString()}
           </span>
         </div>

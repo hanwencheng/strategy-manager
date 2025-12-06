@@ -25,7 +25,9 @@ interface BacktestingFormData {
 
   // Grid Configuration
   total_amount_quote: number
-  max_executors_per_side: number
+  level_number: number
+  level_size: number
+  cooldown_time: number
   accumulate_pct: number
   profit_pct: number
 
@@ -65,9 +67,11 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
 
     // Grid Configuration
     total_amount_quote: 100,
-    max_executors_per_side: 5,
+    level_number: 5,
     accumulate_pct: 0.002,
     profit_pct: 0.001,
+    level_size: 1000,
+    cooldown_time: 300,
 
     // Stop Loss Configuration
     stop_loss_pct: 0.001,
@@ -108,7 +112,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
           <select
             value={formData.connector_name}
             onChange={(e) => handleInputChange('connector_name', e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {exchanges.map(exchange => (
               <option key={exchange} value={exchange}>
@@ -126,7 +130,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
             type="text"
             value={formData.trading_pair}
             onChange={(e) => handleInputChange('trading_pair', e.target.value.toUpperCase())}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
             placeholder="BTC-USDT"
           />
         </div>
@@ -147,7 +151,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="date"
               value={formData.start_time}
               onChange={(e) => handleInputChange('start_time', e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
@@ -159,7 +163,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="date"
               value={formData.end_time}
               onChange={(e) => handleInputChange('end_time', e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
         </div>
@@ -171,7 +175,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
           <select
             value={formData.candleInterval}
             onChange={(e) => handleInputChange('candleInterval', e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {intervals.map(candleInterval => (
               <option key={candleInterval} value={candleInterval}>
@@ -188,7 +192,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
           <select
             value={formData.interval}
             onChange={(e) => handleInputChange('interval', e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {intervals.map(interval => (
               <option key={interval} value={interval}>
@@ -214,7 +218,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.bb_length}
               onChange={(e) => handleInputChange('bb_length', parseInt(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="5"
               max="50"
             />
@@ -228,7 +232,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.bb_std}
               onChange={(e) => handleInputChange('bb_std', parseFloat(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="0"
               max="10"
               step="0.1"
@@ -246,7 +250,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.bb_long_threshold}
               onChange={(e) => handleInputChange('bb_long_threshold', parseFloat(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="0"
               max="1"
               step="0.01"
@@ -262,7 +266,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.bb_short_threshold}
               onChange={(e) => handleInputChange('bb_short_threshold', parseFloat(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="0"
               max="1"
               step="0.01"
@@ -278,18 +282,6 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
         </h3>
 
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Total Amount (Quote)
-            </label>
-            <input
-              type="number"
-              value={formData.total_amount_quote}
-              onChange={(e) => handleInputChange('total_amount_quote', parseFloat(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              min="1"
-            />
-          </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -297,14 +289,42 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
             </label>
             <input
               type="number"
-              value={formData.max_executors_per_side}
-              onChange={(e) => handleInputChange('max_executors_per_side', parseInt(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={formData.level_number}
+              onChange={(e) => handleInputChange('level_number', parseInt(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="1"
               max="20"
             />
           </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Size per each executor
+            </label>
+            <input
+              type="number"
+              value={formData.level_size}
+              onChange={(e) => handleInputChange('level_size', parseInt(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="100"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Cooldown time after receive Signal
+            </label>
+            <input
+              type="number"
+              value={formData.cooldown_time}
+              onChange={(e) => handleInputChange('cooldown_time', parseInt(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="60"
+              max="2000"
+            />
+          </div>
         </div>
+        
 
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -315,10 +335,10 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.accumulate_pct * 100}
               onChange={(e) => handleInputChange('accumulate_pct', parseFloat(e.target.value) / 100)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="0"
-              max="1"
-              step="0.0001"
+              max="100"
+              step="0.001"
             />
             <span className="text-xs text-gray-500">Current: {(formData.accumulate_pct * 100).toFixed(4)}%</span>
           </div>
@@ -331,7 +351,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.profit_pct * 100}
               onChange={(e) => handleInputChange('profit_pct', parseFloat(e.target.value) / 100)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               step="0.0001"
             />
             <span className="text-xs text-gray-500">Current: {(formData.profit_pct * 100).toFixed(4)}%</span>
@@ -354,7 +374,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.stop_loss_pct * 100}
               onChange={(e) => handleInputChange('stop_loss_pct', parseFloat(e.target.value) / 100)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               step="0.0001"
             />
             <span className="text-xs text-gray-500">Current: {(formData.stop_loss_pct * 100).toFixed(4)}%</span>
@@ -368,7 +388,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.stop_loss_waiting_time_hours}
               onChange={(e) => handleInputChange('stop_loss_waiting_time_hours', parseFloat(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="0"
               max="168"
               step="0.5"
@@ -392,7 +412,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.initial_balance}
               onChange={(e) => handleInputChange('initial_balance', parseFloat(e.target.value))}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="100"
             />
           </div>
@@ -405,7 +425,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               type="number"
               value={formData.fee_pct * 100}
               onChange={(e) => handleInputChange('fee_pct', parseFloat(e.target.value) / 100)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="0"
               max="1"
               step="0.0001"
@@ -422,7 +442,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
         className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
           isRunning
             ? 'bg-gray-400 text-gray-700 cursor-not-allowed'
-            : 'bg-blue-600 hover:bg-blue-700 text-white'
+            : 'btn-primary'
         }`}
       >
         {isRunning ? (

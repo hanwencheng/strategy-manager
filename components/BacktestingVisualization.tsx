@@ -12,40 +12,13 @@ const Line = dynamic(
 
 const Chart = dynamic(
   () => import('react-chartjs-2').then((mod) => mod.Chart),
-  { ssr: false }
+  {
+    ssr: false,
+    loading: () => <div className="h-96 flex items-center justify-center text-gray-500">Loading chart...</div>
+  }
 )
 
-// Import Chart.js components
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  TimeScale,
-  ScatterController,
-} from 'chart.js'
-import { CandlestickController, CandlestickElement, OhlcController, OhlcElement } from 'chartjs-chart-financial'
-import 'chartjs-adapter-luxon'
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  TimeScale,
-  ScatterController,
-  CandlestickController,
-  CandlestickElement,
-  OhlcController,
-  OhlcElement
-)
+// Chart.js will be registered client-side only
 
 interface BacktestingData {
   executors?: Array<any>
@@ -54,6 +27,7 @@ interface BacktestingData {
     [key: string]: any
   }
   results?: {
+    total_volume: number
     total_pnl?: number
     total_return_pct?: number
     max_drawdown_pct?: number
@@ -87,12 +61,50 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
   const [animationProgress, setAnimationProgress] = useState(0)
   const [candlesData, setCandlesData] = useState<any[]>([])
   const [candlesLoading, setCandlesLoading] = useState(false)
+  const [chartReady, setChartReady] = useState(false)
+
+  // Register Chart.js components client-side only
+  useEffect(() => {
+    const registerChartJs = async () => {
+      if (typeof window !== 'undefined') {
+        const chartjs = await import('chart.js')
+        const ChartJS = chartjs.Chart
+        const { CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, TimeScale, ScatterController } = chartjs
+        const { CandlestickController, CandlestickElement, OhlcController, OhlcElement } = await import('chartjs-chart-financial')
+        const zoomPlugin = (await import('chartjs-plugin-zoom')).default
+        await import('chartjs-adapter-luxon')
+
+        ChartJS.register(
+          CategoryScale,
+          LinearScale,
+          PointElement,
+          LineElement,
+          Title,
+          Tooltip,
+          Legend,
+          TimeScale,
+          ScatterController,
+          CandlestickController,
+          CandlestickElement,
+          OhlcController,
+          OhlcElement,
+          zoomPlugin
+        )
+
+        setChartReady(true)
+      }
+    }
+
+    registerChartJs()
+  }, [])
 
   // Process timeline data from API response
   const timelineData = useMemo(() => {
     if (!data.processed_data) {
       return []
     }
+
+    console.log('processed data is', data.processed_data)
 
     try {
       // Extract data from processed_data dictionary format
@@ -103,9 +115,10 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       const prices = processedData.close || {}
       const signals = processedData.signal || {}
       const bbpData = processedData.bbp || {}
+      const rsiData = processedData.rsi || {}
 
       // Get all available indices
-      const indices = Object.keys(timestamps).map(key => parseFloat(key)).sort((a, b) => a - b)
+      const indices = Object.keys(timestamps).sort((a, b) => a - b)
 
       let portfolioValue = 1000 // Starting value
 
@@ -114,6 +127,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
         const price = prices[index] || 0
         const signal = signals[index] || 0
         const bbp = bbpData[index] || 0
+        const rsi = rsiData[index] || 0
 
         // Calculate simple portfolio progression based on executors
         const pnl = i > 0 ? ((price - (prices[indices[i-1]] || price)) / (prices[indices[i-1]] || price)) * 100 : 0
@@ -126,6 +140,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
           price,
           signal,
           bbp,
+          rsi,
           position: 0 // Placeholder
         }
       })
@@ -238,13 +253,18 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       }
     }
 
+    const winRate = data.results?.close_types.TAKE_PROFIT / (data.results?.close_types.TAKE_PROFIT + data.results?.close_types.STOP_LOSS)
+
+    console.log('close types is, ', data.results?.close_types)
+
     return {
-      total_pnl: results.net_pnl ?? results.total_pnl ?? calculatedMetrics.total_pnl ?? null,
+      total_pnl: results.net_pnl_quote ?? null,
       total_return_pct: results.total_return_pct ?? calculatedMetrics.total_return_pct ?? null,
       max_drawdown_pct: results.max_drawdown_pct ?? null,
       sharpe_ratio: results.sharpe_ratio ?? null,
+      total_volume: results.total_volume ?? 0,
       total_trades: results.total_executors ?? results.total_trades ?? data.executors?.length ?? null,
-      win_rate: results.win_rate ?? null,
+      win_rate: winRate * 100,
       cum_fees: results.cum_fees ?? null,
       start_price: results.start_price ?? null,
       end_price: results.end_price ?? null
@@ -269,7 +289,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       const closeTypeMap = {
         0: "CANCELLED",
         1: "FILLED",
-        2: "FAILED",
+        2: "STOP_LOSS",
         3: "TAKE_PROFIT",
         4: "STOP_LOSS",
         5: "TIME_LIMIT",
@@ -334,55 +354,93 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
       candlestickData = candlestickData.slice(0, endIndex + 1)
     }
 
-    // Separate filled and unfilled executors for different visualization
-    let filledBuyTrades = enhancedExecutors
-      .filter(executor => executor.is_filled && executor.side === 1 && executor.timestamp)
-      .map(executor => ({
-        x: executor.timestamp * 1000,
-        y: executor.limit_order_price,
-        executor: executor
-      }))
-      .filter(point => point.y)
+    // Create executor lifecycle visualization using filled_amount_quote distinction
+    let executorLifecycles = (data.executors || [])
+      .filter(executor => executor.timestamp)
+      .map(executor => {
+        const startTime = executor.timestamp * 1000
+        const endTime = executor.close_timestamp ? executor.close_timestamp * 1000 : Date.now()
+        const isFilled = parseFloat(executor.filled_amount_quote || 0) > 0
 
-    let filledSellTrades = enhancedExecutors
-      .filter(executor => executor.is_filled && executor.side === 1 && executor.close_timestamp)
-      .map(executor => ({
-        x: executor.close_timestamp * 1000,
-        y: executor.close_price,
-        executor: executor
-      }))
-      .filter(point => point.y)
+        // For filled executors: entry_price is actual fill price, close_price is exit price
+        // For unfilled executors: entry_price is limit order price, close_price is price when order closed
+        const entryPrice = parseFloat(executor.config?.entry_price || executor.custom_info?.current_position_average_price || 0)
+        const closePrice = parseFloat(isFilled ? executor.custom_info?.close_price : entryPrice)
 
-    let unfilledBuyOrders = enhancedExecutors
-      .filter(executor => !executor.is_filled && executor.side === 1 && executor.timestamp)
-      .map(executor => ({
-        x: executor.timestamp * 1000,
-        y: executor.limit_order_price,
-        executor: executor
-      }))
-      .filter(point => point.y)
+        return {
+          id: executor.id,
+          startTime,
+          endTime,
+          entryPrice,
+          closePrice,
+          duration: (endTime - startTime) / (1000 * 60 * 60), // hours
+          side: executor.side, // 1 = BUY, 2 = SELL
+          isFilled,
+          isActive: !executor.close_timestamp,
+          netPnl: parseFloat(executor.net_pnl_quote || 0),
+          closeType: executor.close_type
+        }
+      })
+      .filter(lifecycle => lifecycle.entryPrice > 0)
 
-    let unfilledSellOrders = enhancedExecutors
-      .filter(executor => !executor.is_filled && executor.side === 2 && executor.timestamp)
-      .map(executor => ({
-        x: executor.timestamp * 1000,
-        y: executor.limit_order_price,
-        executor: executor
-      }))
-      .filter(point => point.y)
+    // Create simplified lifecycle line datasets - all executors as thin lines
+    let executorLines = executorLifecycles.map((lifecycle, index) => ({
+      type: 'line' as const,
+      label: '', // No individual labels to reduce legend clutter
+      data: [
+        { x: lifecycle.startTime, y: lifecycle.entryPrice },
+        { x: lifecycle.endTime, y: lifecycle.closePrice }
+      ],
+      borderColor: lifecycle.netPnl > 0 ? 'rgba(49, 248, 31, 0.6)' : lifecycle.netPnl < 0 ?'rgba(239, 48, 10, 0.6)':'rgba(195, 189, 188, 0.6)' , // Golden yellow for profit, red for loss, gray for neutral
+      backgroundColor: 'transparent',
+      borderWidth: 2, // Thin lines for all
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      showLine: true,
+      tension: 0,
+      interaction: {
+        intersect: false
+      }
+    }))
 
-    // Filter executors for animation
+
+    // Apply animation filtering
     if (isAnimating && candlestickData.length > 0) {
-      const endTime = candlestickData[candlestickData.length - 1].x
-      const filterByTime = (points) => points.filter(point => point.x <= endTime)
+      const currentTime = candlestickData[candlestickData.length - 1].x
 
-      filledBuyTrades = filterByTime(filledBuyTrades)
-      filledSellTrades = filterByTime(filledSellTrades)
-      unfilledBuyOrders = filterByTime(unfilledBuyOrders)
-      unfilledSellOrders = filterByTime(unfilledSellOrders)
+      // Filter lifecycles that have started
+      executorLifecycles = executorLifecycles.filter(lifecycle => lifecycle.startTime <= currentTime)
+
+      // Update lines for animation - show partial progress
+      executorLines = executorLifecycles.map((lifecycle, index) => {
+        const effectiveEndTime = Math.min(lifecycle.endTime, currentTime)
+        const isOngoing = lifecycle.endTime > currentTime
+        const currentPrice = isOngoing ? lifecycle.entryPrice : lifecycle.closePrice
+
+        return {
+          type: 'line' as const,
+          label: '',
+          data: [
+            { x: lifecycle.startTime, y: lifecycle.entryPrice },
+            { x: effectiveEndTime, y: currentPrice }
+          ],
+          borderColor: lifecycle.netPnl > 0 ? 'rgba(112, 237, 40, 0.6)' : lifecycle.netPnl < 0 ?'rgba(239, 48, 10, 0.6)':'rgba(195, 189, 188, 0.6)' ,
+          backgroundColor: 'transparent',
+          borderWidth: 1,
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          showLine: true,
+          tension: 0,
+          interaction: {
+            intersect: false
+          }
+        }
+      })
+
     }
 
     const datasets = [
+      // Candlestick chart
       {
         type: 'candlestick' as const,
         label: 'Price',
@@ -398,54 +456,13 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
           unchanged: 'rgba(107, 114, 128, 0.1)'
         }
       },
-      {
-        type: 'scatter' as const,
-        label: 'Filled Buy Trades',
-        data: filledBuyTrades.map(point => ({ x: point.x, y: point.y })),
-        backgroundColor: 'rgba(34, 197, 94, 0.9)',
-        borderColor: 'rgb(34, 197, 94)',
-        pointRadius: 8,
-        pointHoverRadius: 10,
-        showLine: false,
-        pointStyle: 'circle'
-      },
-      {
-        type: 'scatter' as const,
-        label: 'Filled Sell Trades',
-        data: filledSellTrades.map(point => ({ x: point.x, y: point.y })),
-        backgroundColor: 'rgba(239, 68, 68, 0.9)',
-        borderColor: 'rgb(239, 68, 68)',
-        pointRadius: 8,
-        pointHoverRadius: 10,
-        showLine: false,
-        pointStyle: 'circle'
-      },
-      {
-        type: 'scatter' as const,
-        label: 'Unfilled Buy Orders',
-        data: unfilledBuyOrders.map(point => ({ x: point.x, y: point.y })),
-        backgroundColor: 'rgba(59, 130, 246, 0.7)',
-        borderColor: 'rgb(59, 130, 246)',
-        pointRadius: 6,
-        pointHoverRadius: 8,
-        showLine: false,
-        pointStyle: 'triangle'
-      },
-      {
-        type: 'scatter' as const,
-        label: 'Unfilled Sell Orders',
-        data: unfilledSellOrders.map(point => ({ x: point.x, y: point.y })),
-        backgroundColor: 'rgba(249, 115, 22, 0.7)',
-        borderColor: 'rgb(249, 115, 22)',
-        pointRadius: 6,
-        pointHoverRadius: 8,
-        showLine: false,
-        pointStyle: 'triangle'
-      }
+
+      // Simplified executor lifecycle lines
+      ...executorLines
     ]
 
     return { datasets }
-  }, [candlesData, enhancedExecutors, isAnimating, animationProgress])
+  }, [candlesData, data.executors, isAnimating, animationProgress])
 
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
@@ -465,7 +482,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
               onClick={() => setSelectedTab(tab.id)}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${
                 selectedTab === tab.id
-                  ? 'border-blue-500 text-blue-600'
+                  ? 'border-yellow-500 text-yellow-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
               }`}
             >
@@ -487,9 +504,9 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
             </div>
 
             <div className="bg-white border border-gray-200 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-500">Total Return</h3>
-              <p className={`text-2xl font-bold ${performanceMetrics.total_return_pct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {performanceMetrics.total_return_pct?.toFixed(2) ?? 'N/A'}%
+              <h3 className="text-sm font-medium text-gray-500">Total Volume</h3>
+              <p className={`text-2xl font-bold ${performanceMetrics.total_volume >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {performanceMetrics.total_volume?.toFixed(2) ?? 'N/A'}
               </p>
             </div>
 
@@ -502,7 +519,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
 
             <div className="bg-white border border-gray-200 rounded-lg p-4">
               <h3 className="text-sm font-medium text-gray-500">Sharpe Ratio</h3>
-              <p className="text-2xl font-bold text-blue-600">
+              <p className="text-2xl font-bold text-yellow-600">
                 {performanceMetrics.sharpe_ratio?.toFixed(2) ?? 'N/A'}
               </p>
             </div>
@@ -517,31 +534,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
             <div className="bg-white border border-gray-200 rounded-lg p-4">
               <h3 className="text-sm font-medium text-gray-500">Win Rate</h3>
               <p className="text-2xl font-bold text-purple-600">
-                {performanceMetrics.win_rate?.toFixed(1) ?? 'N/A'}%
-              </p>
-            </div>
-          </div>
-
-          {/* Additional metrics row */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-            <div className="bg-white border border-gray-200 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-500">Total Fees</h3>
-              <p className="text-2xl font-bold text-orange-600">
-                ${performanceMetrics.cum_fees?.toFixed(2) ?? 'N/A'}
-              </p>
-            </div>
-
-            <div className="bg-white border border-gray-200 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-500">Start Price</h3>
-              <p className="text-2xl font-bold text-gray-700">
-                ${performanceMetrics.start_price?.toFixed(2) ?? 'N/A'}
-              </p>
-            </div>
-
-            <div className="bg-white border border-gray-200 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-500">End Price</h3>
-              <p className="text-2xl font-bold text-gray-700">
-                ${performanceMetrics.end_price?.toFixed(2) ?? 'N/A'}
+                {performanceMetrics.win_rate?.toFixed(2) ?? 'N/A'}%
               </p>
             </div>
           </div>
@@ -575,6 +568,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Signal</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">BBP</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">RSI</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Position</th>
                 </tr>
               </thead>
@@ -601,6 +595,9 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                         {item.bbp.toFixed(3)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
+                        {item.rsi.toFixed(3)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
                         {item.position.toFixed(4)}
                       </td>
                     </tr>
@@ -621,7 +618,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
               className={`px-4 py-2 rounded-lg font-medium ${
                 isAnimating
                   ? 'bg-red-600 text-white hover:bg-red-700'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'btn-primary'
               } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {isAnimating ? 'Stop Animation' : 'Start Animation'}
@@ -632,7 +629,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
             </span>
 
             {candlesLoading && (
-              <div className="text-sm text-blue-600">Loading candles data...</div>
+              <div className="text-sm text-yellow-600">Loading candles data...</div>
             )}
           </div>
 
@@ -641,16 +638,20 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
               <h3 className="text-lg font-semibold text-gray-900">
                 Price Chart with Trading Activity
                 {isAnimating && candlestickChartData.datasets.length > 0 && (
-                  <span className="ml-2 text-sm text-blue-600">
+                  <span className="ml-2 text-sm text-yellow-600">
                     (Showing {Math.floor(animationProgress * candlesData.length)} / {candlesData.length} candles)
                   </span>
                 )}
               </h3>
             </div>
 
-            {candlestickChartData.datasets.length > 0 ? (
-              <div className="h-96">
-                <Chart
+            {candlestickChartData.datasets.length > 0 && chartReady ? (
+              <>
+                <div className="mb-3 text-xs text-gray-500 bg-gray-50 p-2 rounded">
+                  💡 <strong>Chart Navigation:</strong> Scroll to zoom, drag to pan horizontally. Gray lines show executor lifecycles.
+                </div>
+                <div className="h-96">
+                  <Chart
                   type="candlestick"
                   data={candlestickChartData}
                   options={{
@@ -680,8 +681,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                     },
                     plugins: {
                       legend: {
-                        display: true,
-                        position: 'top' as const
+                        display: false
                       },
                       tooltip: {
                         callbacks: {
@@ -701,14 +701,38 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                             return `${context.dataset.label}: $${context.parsed.y?.toFixed(2)}`
                           }
                         }
+                      },
+                      zoom: {
+                        limits: {
+                          x: {min: 'original', max: 'original'},
+                          y: {min: 'original', max: 'original'}
+                        },
+                        pan: {
+                          enabled: true,
+                          mode: 'x' as const,
+                          modifierKey: null
+                        },
+                        zoom: {
+                          wheel: {
+                            enabled: true,
+                            speed: 0.1,
+                            modifierKey: null
+                          },
+                          pinch: {
+                            enabled: true
+                          },
+                          mode: 'x' as const
+                        }
                       }
                     }
                   }}
-                />
-              </div>
+                  />
+                </div>
+              </>
             ) : (
               <div className="h-96 flex items-center justify-center text-gray-500">
-                {backtestingParams ? 'No candlestick data available' : 'Configure backtesting parameters to view price data'}
+                {!chartReady ? 'Loading chart...' :
+                  backtestingParams ? 'No candlestick data available' : 'Configure backtesting parameters to view price data'}
               </div>
             )}
 
@@ -724,12 +748,12 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                   <h4 className="text-sm font-medium text-red-800">Sell Orders</h4>
                   <p className="text-2xl font-bold text-red-600">
-                    {data.executors.filter(e => e.side === 0).length}
+                    {data.executors.filter(e => e.side === 2).length}
                   </p>
                 </div>
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <h4 className="text-sm font-medium text-blue-800">Total Executors</h4>
-                  <p className="text-2xl font-bold text-blue-600">
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <h4 className="text-sm font-medium text-yellow-800">Total Executors</h4>
+                  <p className="text-2xl font-bold text-yellow-600">
                     {data.executors.length}
                   </p>
                 </div>
@@ -753,9 +777,9 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                 {enhancedExecutors.filter(e => e.is_filled).length}
               </p>
             </div>
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <h4 className="text-sm font-medium text-blue-800">Unfilled Orders</h4>
-              <p className="text-xl font-bold text-blue-600">
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+              <h4 className="text-sm font-medium text-yellow-800">Unfilled Orders</h4>
+              <p className="text-xl font-bold text-yellow-600">
                 {enhancedExecutors.filter(e => !e.is_filled).length}
               </p>
             </div>
@@ -814,7 +838,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             executor.is_filled
                               ? 'bg-green-100 text-green-800'
-                              : 'bg-blue-100 text-blue-800'
+                              : 'bg-yellow-100 text-yellow-800'
                           }`}>
                             {executor.is_filled ? (
                               <>
@@ -823,7 +847,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({ dat
                               </>
                             ) : (
                               <>
-                                <span className="w-2 h-2 mr-1 bg-blue-400 rounded-full"></span>
+                                <span className="w-2 h-2 mr-1 bg-yellow-400 rounded-full"></span>
                                 Unfilled
                               </>
                             )}

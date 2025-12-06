@@ -34,12 +34,12 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #91F4B5;
+  background: #F1B90A;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #AEFEC3;
+  background: #FDB400;
 }
 
 /* Form styling */
@@ -54,13 +54,13 @@ input, select, textarea {
 
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: #91F4B5;
-  box-shadow: 0 0 0 2px rgba(174, 254, 195, 0.2);
+  border-color: #F1B90A;
+  box-shadow: 0 0 0 2px rgba(241, 185, 10, 0.2);
 }
 
 /* Button styling */
 .btn-primary {
-  background: linear-gradient(135deg, #AEFEC3 0%, #91F4B5 100%);
+  background: linear-gradient(135deg, #F1B90A 0%, #E6A800 100%);
   color: #1a1a1a;
   border: none;
   border-radius: 8px;
@@ -73,11 +73,11 @@ input:focus, select:focus, textarea:focus {
 
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(174, 254, 195, 0.3);
+  box-shadow: 0 8px 16px rgba(241, 185, 10, 0.3);
 }
 
 .btn-secondary {
-  background: linear-gradient(135deg, #FEE45D 0%, #FFFF49 100%);
+  background: linear-gradient(135deg, #FDB400 0%, #FF8C00 100%);
   color: #1a1a1a;
   border: none;
   border-radius: 8px;
@@ -90,7 +90,7 @@ input:focus, select:focus, textarea:focus {
 
 .btn-secondary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(254, 228, 93, 0.3);
+  box-shadow: 0 8px 16px rgba(253, 180, 0, 0.3);
 }
 
 .btn-danger {
@@ -120,7 +120,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .card:hover {
-  border-color: #91F4B5;
+  border-color: #F1B90A;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
@@ -142,7 +142,7 @@ th, td {
 th {
   background-color: #3a3a3a;
   font-weight: 600;
-  color: #91F4B5;
+  color: #F1B90A;
 }
 
 tr:hover {
@@ -151,7 +151,7 @@ tr:hover {
 
 /* Navigation active state */
 .nav-active {
-  background: linear-gradient(135deg, #AEFEC3 0%, #91F4B5 100%);
+  background: linear-gradient(135deg, #F1B90A 0%, #E6A800 100%);
   color: #1a1a1a;
 }
 
@@ -161,7 +161,7 @@ tr:hover {
 }
 
 .status-warning {
-  color: #FEE45D;
+  color: #FF8C00;
 }
 
 .status-danger {
@@ -187,7 +187,7 @@ tr:hover {
 /* Loading spinner */
 .spinner {
   border: 2px solid #4a4a4a;
-  border-top: 2px solid #91F4B5;
+  border-top: 2px solid #F1B90A;
   border-radius: 50%;
   width: 20px;
   height: 20px;
