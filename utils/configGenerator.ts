@@ -7,28 +7,42 @@ const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: nu
   'strategy_dynamic_quick_stop': { profitSkew: 1, stopLossSkew: 0 },
   'strategy_longterm_quick_stop': { profitSkew: 0, stopLossSkew: 0 },
   'strategy_dynamic_conservative_stop': { profitSkew: 1, stopLossSkew: 1 },
-  'strategy_longterm_conservative_stop': { profitSkew: 0, stopLossSkew: 1 }
+  'strategy_longterm_conservative_stop': { profitSkew: 0, stopLossSkew: 1 },
+  'bollinger_dynamic_bb_grid_v1': { profitSkew: 1, stopLossSkew: 1 }
 }
 
 const connectorMapping = {
   'strategy_dynamic_quick_stop': 'hyperliquid_perpetual',
   'strategy_longterm_quick_stop': 'hyperliquid_perpetual',
   'strategy_dynamic_conservative_stop': 'hyperliquid_perpetual',
-  'strategy_longterm_conservative_stop': 'hyperliquid_perpetual'
+  'strategy_longterm_conservative_stop': 'hyperliquid_perpetual',
+  'bollinger_dynamic_bb_grid_v1': 'binance_perpetual'
 }
 
 export async function generateControllerConfigs(
   baseConfig: StrategyGroupConfig,
   strategies: StrategyType[],
-  trading_pair: string = 'BTC-USD'
+  trading_pair: string = 'BTC-USD',
+  bollingerConfig?: {
+    bb_length: number;
+    bb_std: number;
+    bb_long_threshold: number;
+    bb_short_threshold: number;
+    interval:string;
+    stop_loss_waiting_time_hours: number;
+    time_limit_hours: number;
+    cooldown_time: number;
+    candles_connector: string;
+    candles_trading_pair: string;
+  }
 ) {
   const configs = strategies.map(strategy => {
     const configId = `${strategy}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 
-    const controllerConfig = {
+    let controllerConfig: any = {
       id: configId,
       controller_name: strategy,
-      controller_type: 'market_making',
+      controller_type: strategy === 'bollinger_dynamic_bb_grid_v1' ? 'dynamic_bb_grid' : 'market_making',
       candles_config: [],
 
       // Trading pair configuration
@@ -39,13 +53,28 @@ export async function generateControllerConfigs(
       direction_buy: baseConfig.direction_buy,
       entry_price: baseConfig.entry_price,
       level_number: baseConfig.level_number,
-      level_pct: baseConfig.level_pct,
       profit_level_pct: baseConfig.profit_level_pct,
       stop_loss_pct: baseConfig.stop_loss_pct,
       accumulate_pct: baseConfig.accumulate_pct,
       level_size: baseConfig.level_size,
       time_limit: baseConfig.time_limit,
       leverage: baseConfig.leverage
+    }
+
+    // Add Bollinger-specific configuration if it's a Bollinger strategy
+    if (strategy === 'bollinger_dynamic_bb_grid_v1' && bollingerConfig) {
+      controllerConfig = {
+        ...controllerConfig,
+        // Bollinger Bands parameters
+        bb_length: bollingerConfig.bb_length || 20,
+        bb_std: bollingerConfig.bb_std || 2.0,
+        bb_long_threshold: bollingerConfig.bb_long_threshold || 0.1,
+        bb_short_threshold: bollingerConfig.bb_short_threshold || 0.9,
+        // Candles configuration
+        candles_connector: connectorMapping[strategy],
+        candles_trading_pair: trading_pair,
+        interval: bollingerConfig.interval
+      }
     }
 
     return {

@@ -92,7 +92,8 @@ export type StrategyType =
   | 'strategy_dynamic_quick_stop'
   | 'strategy_longterm_quick_stop'
   | 'strategy_dynamic_conservative_stop'
-  | 'strategy_longterm_conservative_stop';
+  | 'strategy_longterm_conservative_stop'
+  | 'bollinger_dynamic_bb_grid_v1';
 
 export interface StrategyInfo {
   name: StrategyType;

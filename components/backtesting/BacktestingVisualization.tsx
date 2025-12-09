@@ -80,6 +80,7 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({
             <PerformanceMetrics
               performanceMetrics={performanceMetrics}
               data={data}
+              backtestingParams={backtestingParams}
             />
             <ExecutorTables
               data={data}

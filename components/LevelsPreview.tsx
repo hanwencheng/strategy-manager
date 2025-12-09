@@ -5,7 +5,8 @@ const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: nu
   'strategy_dynamic_quick_stop': { profitSkew: 1, stopLossSkew: 0 },
   'strategy_longterm_quick_stop': { profitSkew: 0, stopLossSkew: 0 },
   'strategy_dynamic_conservative_stop': { profitSkew: 1, stopLossSkew: 1 },
-  'strategy_longterm_conservative_stop': { profitSkew: 0, stopLossSkew: 1 }
+  'strategy_longterm_conservative_stop': { profitSkew: 0, stopLossSkew: 1 },
+  'bollinger_dynamic_bb_grid_v1': { profitSkew: 1, stopLossSkew: 1 }
 }
 
 interface LevelsPreviewProps {
@@ -33,7 +34,7 @@ export default function LevelsPreview({
 }: LevelsPreviewProps) {
   // Get strategy-specific skew values
   const getStrategySkews = () => {
-    return strategyType ? strategySkews[strategyType] : { profitSkew: 1, stopLossSkew: 0 }
+    return strategyType && strategySkews[strategyType] ? strategySkews[strategyType] : { profitSkew: 1, stopLossSkew: 0 }
   }
 
   const calculateFinalAccumulatePrice = () => {

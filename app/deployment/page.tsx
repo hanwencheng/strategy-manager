@@ -455,7 +455,8 @@ export default function DeploymentPage() {
       'strategy_dynamic_quick_stop': 'Dynamic Quick Stop',
       'strategy_longterm_quick_stop': 'Long-term Quick Stop',
       'strategy_dynamic_conservative_stop': 'Dynamic Conservative Stop',
-      'strategy_longterm_conservative_stop': 'Long-term Conservative Stop'
+      'strategy_longterm_conservative_stop': 'Long-term Conservative Stop',
+      'bollinger_dynamic_bb_grid_v1': 'Bollinger Dynamic Grid'
     }
     return nameMap[controllerName] || controllerName
   }

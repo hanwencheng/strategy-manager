@@ -118,10 +118,10 @@ export default function BacktestingPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
+        <h1 className="text-3xl font-bold text-white-900 mb-2">
           Strategy Backtesting
         </h1>
-        <p className="text-gray-600">
+        <p className="text-white-600">
           Test the Bollinger Dynamic BB Grid V1 strategy with historical data
         </p>
       </div>
@@ -129,7 +129,7 @@ export default function BacktestingPage() {
       <div className="space-y-8">
         {/* Configuration Panel */}
         <div className="w-full">
-          <div className="bg-white shadow-lg rounded-lg p-6">
+          <div className="bg-gray-700 shadow-lg rounded-lg p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
               Strategy Configuration
             </h2>
