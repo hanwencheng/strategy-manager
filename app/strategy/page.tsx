@@ -103,7 +103,7 @@ export default function StrategyPage() {
     candles_trading_pair: 'ETH-USDT',
     start_time: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     end_time: new Date().toISOString().split('T')[0],
-    interval: '15m',
+    interval: '1h',
     candleInterval: '5m',
     time_limit_hours: 168,
     bb_length: 20,
@@ -391,15 +391,17 @@ export default function StrategyPage() {
               </div>
             )}
 
-            {/* Calculated Levels Preview */}
-            <div className="mt-8">
-              <LevelsPreview
-                config={config}
-                strategyType={selectedStrategy}
-                title="Calculated Levels Preview"
-                showStrategyInfo={true}
-              />
-            </div>
+            {/* Calculated Levels Preview - Hide for Bollinger strategy */}
+            {selectedStrategy !== 'bollinger_dynamic_bb_grid_v1' && (
+              <div className="mt-8">
+                <LevelsPreview
+                  config={config}
+                  strategyType={selectedStrategy}
+                  title="Calculated Levels Preview"
+                  showStrategyInfo={true}
+                />
+              </div>
+            )}
           </div>
         </div>
 

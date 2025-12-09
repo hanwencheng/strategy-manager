@@ -104,6 +104,8 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
       ...formData,
       [field]: value
     }
+    if(field = 'trading_pair')
+      newData.candles_trading_pair = value.split('-')[0].toUpperCase() + '-USDT'
     setFormData(newData)
   }
 
@@ -153,7 +155,6 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
                 } else {
                   handleInputChange('trading_pair', e.target.value.split('-')[0].toUpperCase() + '-USDT')
                 }
-                handleInputChange('candles_trading_pair', e.target.value.split('-')[0].toUpperCase() + '-USDT')
               }
             }
             className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
@@ -162,54 +163,48 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
         </div>
       </div>
 
-      {/* Time Configuration */}
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Time Period
+          Implement Settings
         </h3>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Start Date
+              Initial Balance
             </label>
             <input
-              type="date"
-              value={formData.start_time}
-              onChange={(e) => handleInputChange('start_time', e.target.value)}
+              type="number"
+              value={formData.initial_balance}
+              onChange={(e) => handleInputChange('initial_balance', parseFloat(e.target.value))}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="100"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              End Date
+              Trading Fee %
             </label>
             <input
-              type="date"
-              value={formData.end_time}
-              onChange={(e) => handleInputChange('end_time', e.target.value)}
+              type="number"
+              value={formData.fee_pct * 100}
+              onChange={(e) => handleInputChange('fee_pct', parseFloat(e.target.value) / 100)}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="0"
+              max="1"
+              step="0.0001"
             />
+            <span className="text-xs text-gray-500">Current: {(formData.fee_pct * 100).toFixed(4)}%</span>
           </div>
         </div>
+      </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">
-            Backtesting Interval
-          </label>
-          <select
-            value={formData.candleInterval}
-            onChange={(e) => handleInputChange('candleInterval', e.target.value)}
-            className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            {intervals.map(candleInterval => (
-              <option key={candleInterval} value={candleInterval}>
-                {candleInterval}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* Time Configuration */}
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
+          Time Period
+        </h3>
 
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-1">
@@ -398,14 +393,6 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
             <span className="text-xs text-gray-500">Current: {(formData.profit_pct * 100).toFixed(4)}%</span>
           </div>
         </div>
-      </div>
-
-      {/* Stop Loss Configuration */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Risk Management
-        </h3>
-
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
@@ -438,44 +425,55 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
         </div>
       </div>
 
-      {/* Advanced Configuration */}
+      {/* Stop Loss Configuration */}
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Advanced Settings
+          BackTesing Settings
         </h3>
+        <div>
+          <label className="block text-sm font-medium text-gray-300 mb-1">
+            Backtesting Candle
+          </label>
+          <select
+            value={formData.candleInterval}
+            onChange={(e) => handleInputChange('candleInterval', e.target.value)}
+            className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {intervals.map(candleInterval => (
+              <option key={candleInterval} value={candleInterval}>
+                {candleInterval}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Initial Balance
+              Start Date
             </label>
             <input
-              type="number"
-              value={formData.initial_balance}
-              onChange={(e) => handleInputChange('initial_balance', parseFloat(e.target.value))}
+              type="date"
+              value={formData.start_time}
+              onChange={(e) => handleInputChange('start_time', e.target.value)}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="100"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Trading Fee %
+              End Date
             </label>
             <input
-              type="number"
-              value={formData.fee_pct * 100}
-              onChange={(e) => handleInputChange('fee_pct', parseFloat(e.target.value) / 100)}
+              type="date"
+              value={formData.end_time}
+              onChange={(e) => handleInputChange('end_time', e.target.value)}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="0"
-              max="1"
-              step="0.0001"
             />
-            <span className="text-xs text-gray-500">Current: {(formData.fee_pct * 100).toFixed(4)}%</span>
           </div>
         </div>
+        
       </div>
-
       {/* Submit Button */}
       {showSubmitButton && (
         <button
