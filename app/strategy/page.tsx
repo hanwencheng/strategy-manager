@@ -183,6 +183,13 @@ export default function StrategyPage() {
     }
   }, [])
 
+  // Sync config when Bollinger strategy is selected or formData changes
+  useEffect(() => {
+    if (selectedStrategy === 'bollinger_dynamic_bb_grid_v1') {
+      syncConfigWithFormData(formData)
+    }
+  }, [selectedStrategy, formData])
+
   const handleConfigChange = (field: keyof StrategyGroupConfig, value: any) => {
     setConfig(prev => ({
       ...prev,
@@ -195,6 +202,10 @@ export default function StrategyPage() {
     setFormData(data)
 
     // Sync with legacy config for compatibility with LevelsPreview
+    syncConfigWithFormData(data)
+  }
+
+  const syncConfigWithFormData = (data: BacktestingFormData) => {
     setConfig(prev => ({
       ...prev,
       leverage: data.leverage,
@@ -203,7 +214,7 @@ export default function StrategyPage() {
       accumulate_pct: data.accumulate_pct,
       profit_level_pct: data.profit_pct,
       stop_loss_pct: data.stop_loss_pct,
-      time_limit: data.time_limit_hours
+      time_limit: data.time_limit_hours,
     }))
   }
 
