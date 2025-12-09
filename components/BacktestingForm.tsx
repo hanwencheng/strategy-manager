@@ -16,6 +16,7 @@ interface BacktestingFormData {
   candles_trading_pair?: string
   interval: string
   candleInterval: string
+  time_limit_hours: number
 
   // Bollinger Bands Parameters
   bb_length: number
@@ -26,6 +27,7 @@ interface BacktestingFormData {
   // Grid Configuration
   total_amount_quote: number
   level_number: number
+  leverage: number
   level_size: number
   cooldown_time: number
   accumulate_pct: number
@@ -49,7 +51,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
   const [formData, setFormData] = useState<BacktestingFormData>({
     // Market Configuration
     connector_name: 'binance',
-    trading_pair: 'BTC-USDT',
+    trading_pair: 'ETH-USDT',
 
     // Time Configuration (default to last 30 days)
     start_time: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -57,7 +59,8 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
 
     // Candles Configuration
     interval: '1h',
-    candleInterval: '15m',
+    candleInterval: '5m',
+    leverage: 10,
 
     // Bollinger Bands Parameters
     bb_length: 20,
@@ -69,13 +72,14 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
     total_amount_quote: 100,
     level_number: 5,
     accumulate_pct: 0.002,
-    profit_pct: 0.002,
+    profit_pct: 0.0015,
     level_size: 1000,
     cooldown_time: 600,
+    time_limit_hours: 6,
 
     // Stop Loss Configuration
     stop_loss_pct: 0.002,
-    stop_loss_waiting_time_hours: 4,
+    stop_loss_waiting_time_hours: 6,
 
     // Advanced Configuration
     initial_balance: 1000,
@@ -321,6 +325,21 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({ onSubmit, isRunning }
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               min="60"
               max="2000"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Order Time Limit(Hours)
+            </label>
+            <input
+              type="number"
+              value={formData.time_limit_hours}
+              onChange={(e) => handleInputChange('time_limit_hours', parseInt(e.target.value))}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="1"
+              max="168"
+              step="1"
             />
           </div>
         </div>

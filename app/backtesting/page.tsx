@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import BacktestingForm from '@/components/BacktestingForm'
-import BacktestingVisualization from '@/components/BacktestingVisualization'
+import { BacktestingVisualization } from '@/components/backtesting'
 import { API_CONFIG } from '@/lib/config'
 
 interface BacktestingResult {
@@ -16,10 +16,12 @@ export default function BacktestingPage() {
   const [result, setResult] = useState<BacktestingResult>({ success: false })
   const [isRunning, setIsRunning] = useState(false)
   const [backtestingParams, setBacktestingParams] = useState<any>(null)
+  const [formConfig, setFormConfig] = useState<any>(null)
 
   const handleRunBacktest = async (formData: any) => {
     setIsRunning(true)
     setResult({ success: false, processing: true })
+    setFormConfig(formData)
 
     try {
       // Convert dates to Unix timestamps
@@ -48,6 +50,7 @@ export default function BacktestingPage() {
 
         // Grid Configuration
         level_number: formData.level_number,
+        leverage: formData.leverage,
         level_size: formData.level_size,
         accumulate_pct: formData.accumulate_pct,
         cooldown_time: formData.cooldown_time,
@@ -60,8 +63,7 @@ export default function BacktestingPage() {
         // Default values for required fields
         profit_skew: 1.0,
         stop_loss_skew: 1.0,
-        time_limit_hours: 24,
-        leverage: 1,
+        time_limit_hours: formData.time_limit_hours,
         position_mode: 'ONEWAY'
       }
 
@@ -179,6 +181,8 @@ export default function BacktestingPage() {
               <BacktestingVisualization
                 data={result.data}
                 backtestingParams={backtestingParams}
+                bbLongThreshold={formConfig?.bb_long_threshold}
+                bbShortThreshold={formConfig?.bb_short_threshold}
               />
             )}
 

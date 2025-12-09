@@ -1,4 +1,4 @@
-# CryptoMind Strategy Manager
+# CryptoMind Strategy Manager for Hackathon Dec 2025
 
 A Next.js web application for managing CryptoMind trading strategies with dynamic API configuration and real-time monitoring.
 

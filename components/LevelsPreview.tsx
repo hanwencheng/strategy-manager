@@ -206,7 +206,7 @@ export default function LevelsPreview({
             +${calculateMaximumProfit().toLocaleString()}
           </div>
           <div className="text-xs text-gray-400 mt-1">
-            Risk/Reward Ratio: {(calculateMaximumProfit() / Math.abs(calculateMaximumLoss())).toFixed(2)}:1
+            Risk/Reward Ratio: {(calculateMaximumProfit() / Math.abs(calculateMaximumLoss())).toFixed(3)}:1
           </div>
         </div>
       </div>
@@ -229,7 +229,7 @@ export default function LevelsPreview({
               return (
                 <div key={i} className="flex justify-between text-sm">
                   <span className="text-light">Level {levelIndex}:</span>
-                  <span className="text-light">${price.toFixed(2)}</span>
+                  <span className="text-light">${price.toFixed(4)}</span>
                 </div>
               )
             })}
@@ -253,7 +253,7 @@ export default function LevelsPreview({
               return (
                 <div key={i} className="flex justify-between text-sm">
                   <span className="text-primary">Level {levelIndex}:</span>
-                  <span className="text-light">${price.toFixed(2)}</span>
+                  <span className="text-light">${price.toFixed(3)}</span>
                 </div>
               )
             })}
@@ -277,7 +277,7 @@ export default function LevelsPreview({
               return (
                 <div key={i} className="flex justify-between text-sm">
                   <span className="text-red-300">Level {levelIndex}:</span>
-                  <span className="text-light">${price.toFixed(2)}</span>
+                  <span className="text-light">${price.toFixed(3)}</span>
                 </div>
               )
             })}
