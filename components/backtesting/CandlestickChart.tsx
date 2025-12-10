@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react'
 import { Chart } from './ChartSetup'
 import { BacktestingData, BacktestingParams, CandleData, ExecutorLifecycle } from './types'
 import { API_CONFIG } from '@/lib/config'
+import { formatTimeToSeconds } from '@/utils/timeFormater'
 
 interface CandlestickChartProps {
   data: BacktestingData
@@ -38,8 +39,8 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
             connector_name: backtestingParams.connector_name,
             trading_pair: backtestingParams.trading_pair,
             interval: backtestingParams.interval,
-            start_time: backtestingParams.start_time,
-            end_time: backtestingParams.end_time,
+            start_time: formatTimeToSeconds(backtestingParams.start_time),
+            end_time: formatTimeToSeconds(backtestingParams.end_time),
             max_records: 10000
           })
         })

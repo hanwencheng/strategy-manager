@@ -5,6 +5,7 @@ import BacktestingForm from '@/components/BacktestingForm'
 import { BacktestingVisualization } from '@/components/backtesting'
 import { API_CONFIG } from '@/lib/config'
 import { BacktestingFormData, buildBollingerBacktestingConfig, defaultBollingerFormData } from '@/types/strategy'
+import { formatTimeToSeconds } from '@/utils/timeFormater'
 
 interface BacktestingResult {
   success: boolean
@@ -30,8 +31,8 @@ export default function BacktestingPage() {
 
       // Prepare API request body
       const requestBody = {
-        start_time: new Date(formData.start_time).getTime()/1000,
-        end_time: new Date(formData.end_time).getTime()/1000,
+        start_time: formatTimeToSeconds(formData.start_time),
+        end_time: formatTimeToSeconds(formData.end_time),
         backtesting_resolution: formData.candleInterval,
         trade_cost: formData.fee_pct,
         config: backTestingConfig

@@ -56,16 +56,16 @@ export const defaultBaseStrategyConfig: UnifiedStrategyConfig = {
   connector_name: 'hyperliquid_perpetual',
   trading_pair: 'BTC-USD',
   candles_config: [],
-  leverage: 20,
-  level_number: 8,
-  level_size: 50,
+  leverage: 10,
+  level_number: 5,
+  level_size: 500,
   accumulate_pct: 0.01,
   profit_pct: 0.01,
-  stop_loss_pct: 0.02,
+  stop_loss_pct: 0.01,
   time_limit_hours: 168,
   // Base strategy specific fields
   direction_buy: true,
-  entry_price: 50000,
+  entry_price: 90000,
 }
 
 export const defaultBollingerFormData : BollingerStrategyConfig = {

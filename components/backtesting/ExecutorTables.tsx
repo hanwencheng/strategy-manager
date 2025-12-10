@@ -110,7 +110,7 @@ const ExecutorTables: React.FC<ExecutorTablesProps> = ({ data, enhancedExecutors
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredExecutors.slice(0, 50).map((executor) => (
+                {filteredExecutors.map((executor) => (
                   <tr key={executor.id} className="hover:bg-gray-50">
                     <td className="px-4 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
                       {executor.id.slice(-8)}
