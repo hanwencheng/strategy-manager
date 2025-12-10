@@ -8,17 +8,20 @@ import PerformanceMetrics from './PerformanceMetrics'
 import CandlestickChart from './CandlestickChart'
 import ExecutorTables from './ExecutorTables'
 import SignalsTable from './SignalsTable'
+import { BacktestingFormData } from '@/types/strategy'
 
 interface BacktestingVisualizationProps {
   data: BacktestingData
   backtestingParams?: BacktestingParams
   bbLongThreshold?: number
   bbShortThreshold?: number
+  formConfig: BacktestingFormData
 }
 
 const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({
   data,
   backtestingParams,
+  formConfig,
   bbLongThreshold = 0.1,
   bbShortThreshold = 0.9
 }) => {
@@ -92,7 +95,8 @@ const BacktestingVisualization: React.FC<BacktestingVisualizationProps> = ({
 
         {selectedTab === 'candlestick' && (
           <CandlestickChart
-            data={data}
+            timelineData={timelineData}
+            formConfig={formConfig}
             backtestingParams={backtestingParams}
             executorLifecycles={enhancedExecutors}
             chartReady={chartReady}

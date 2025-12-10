@@ -1,23 +1,43 @@
+type timestampedObject = {[timestamp:string]: number}
+
 export interface BacktestingData {
   executors?: Array<any>
   processed_data?: {
     columns?: string[]
-    [key: string]: any
+    rsi: timestampedObject,
+    bbl: timestampedObject,
+    bbp: timestampedObject,
+    bbu: timestampedObject,
+    open: timestampedObject,
+    close: timestampedObject,
+    high: timestampedObject,
+    low: timestampedObject,
+    gain: timestampedObject,
+    loss: timestampedObject,
+    prev_price: timestampedObject,
+    price_change: timestampedObject,
+    quote_asset_volume: timestampedObject,
+    taker_buy_base_volume: timestampedObject,
+    taker_buy_quote_volume: timestampedObject,
+    volume: timestampedObject,
+    timestamp: timestampedObject
   }
-  results?: {
-    total_volume: number
-    total_pnl?: number
-    total_return_pct?: number
-    max_drawdown_pct?: number
-    sharpe_ratio?: number
-    total_trades?: number
-    win_rate?: number
-    net_pnl?: number
-    total_executors?: number
-    close_types?: Record<string, number>
-    cum_fees?: number
-    end_price?: number
-    start_price?: number
+  results: {
+    accuracy: number,
+    max_drawdown_pct: number,
+    max_drawdown_usd: number,
+    sharpe_ratio: number,
+    net_pnl: number,
+    net_pnl_quote: number,
+    profit_factor: number,
+    total_executors: number,
+    total_executors_with_position: number,
+    total_long: number,
+    total_positions: number,
+    total_short: number,
+    total_volume: number,
+    win_signal: number,
+    close_types: Record<string, number>,
   }
   error?: string
 }
@@ -46,16 +66,13 @@ export interface ExecutorLifecycle {
 }
 
 export interface PerformanceMetrics {
-  total_pnl: number | null
-  total_return_pct: number | null
-  max_drawdown_pct: number | null
-  sharpe_ratio: number | null
+  total_pnl: number
+  total_return_pct: number
+  max_drawdown_pct: number
+  sharpe_ratio: number
   total_volume: number
-  total_trades: number | null
+  total_trades: number
   win_rate: number
-  cum_fees: number | null
-  start_price: number | null
-  end_price: number | null
 }
 
 export interface CandleData {
@@ -72,10 +89,15 @@ export interface TimelineItem {
   portfolio_value: number
   pnl: number
   price: number
-  signal: number
   bbp: number
   rsi: number
   position: number,
+  open: number,
+  close: number,
+  high: number,
+  low: number,
+  bbu: number,
+  bbl: number
 }
 
 export type TabType = 'overview' | 'executors' | 'timeline' | 'candlestick'

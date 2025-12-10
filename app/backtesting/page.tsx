@@ -18,7 +18,7 @@ export default function BacktestingPage() {
   const [result, setResult] = useState<BacktestingResult>({ success: false })
   const [isRunning, setIsRunning] = useState(false)
   const [backtestingParams, setBacktestingParams] = useState<any>(null)
-  const [formConfig, setFormConfig] = useState<any>(null)
+  const [formConfig, setFormConfig] = useState<BacktestingFormData | null>(null)
 
   const handleRunBacktest = async (formData: BacktestingFormData) => {
     setIsRunning(true)
@@ -144,9 +144,10 @@ export default function BacktestingPage() {
               </div>
             )}
 
-            {result.success && result.data && (
+            {result.success && result.data && formConfig && (
               <BacktestingVisualization
                 data={result.data}
+                formConfig={formConfig}
                 backtestingParams={backtestingParams}
                 bbLongThreshold={formConfig?.bb_long_threshold}
                 bbShortThreshold={formConfig?.bb_short_threshold}

@@ -165,8 +165,8 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
               value={formData.bb_length}
               onChange={(e) => handleInputChange('bb_length', parseInt(e.target.value))}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="5"
-              max="50"
+              min="20"
+              max="1500"
             />
           </div>
 

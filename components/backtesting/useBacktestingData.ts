@@ -14,11 +14,13 @@ export const useTimelineData = (data: BacktestingData): TimelineItem[] => {
       // The data comes as {column_name: {index: value, ...}, ...}
       const timestamps = processedData.timestamp || {}
       const prices = processedData.close || {}
-      const signals = processedData.signal || {}
-      const bbpData = processedData.bbp || {}
       const rsiData = processedData.rsi || {}
       const bblData = processedData.bbl || {}
       const bbuData = processedData.bbu || {}
+      const openData = processedData.open || {}
+      const closeData = processedData.close || {}
+      const highData = processedData.high || {}
+      const lowData = processedData.low || {}
 
       // Get all available indices
       const indices = Object.keys(timestamps).sort((a, b) => a - b)
@@ -28,9 +30,15 @@ export const useTimelineData = (data: BacktestingData): TimelineItem[] => {
       const timelineItems = indices.map((index, i) => {
         const timestamp = timestamps[index] * 1000 // Convert to milliseconds
         const price = prices[index] || 0
-        const signal = signals[index] || 0
         const bbp = (price - bblData[index]) / (bbuData[index] - bblData[index]) || 0
         const rsi = rsiData[index] || 0
+        const open = openData[index] || 0
+        const close = closeData[index] || 0
+        const high = highData[index] || 0
+        const low = lowData[index] || 0
+        const bbu = bbuData[index] || 0
+        const bbl = bblData[index] || 0
+
 
         // Calculate simple portfolio progression based on executors
         const pnl = i > 0 ? ((price - (prices[indices[i-1]] || price)) / (prices[indices[i-1]] || price)) * 100 : 0
@@ -41,8 +49,8 @@ export const useTimelineData = (data: BacktestingData): TimelineItem[] => {
           portfolio_value: portfolioValue,
           pnl,
           price,
-          signal,
-          bbp,
+          bbp, bbu, bbl,
+          close, open, high, low,
           rsi,
           position: 0 // Placeholder
         }
@@ -73,16 +81,13 @@ export const usePerformanceMetrics = (data: BacktestingData, timelineData: Timel
     const winRate = data.results?.close_types?.TAKE_PROFIT / (data.results?.close_types?.TAKE_PROFIT + data.results?.close_types?.STOP_LOSS)
 
     return {
-      total_pnl: results.net_pnl_quote ?? null,
-      total_return_pct: results.total_return_pct ?? calculatedMetrics.total_return_pct ?? null,
-      max_drawdown_pct: results.max_drawdown_pct ?? null,
-      sharpe_ratio: results.sharpe_ratio ?? null,
-      total_volume: results.total_volume ?? 0,
-      total_trades: results.total_executors ?? results.total_trades ?? data.executors?.length ?? null,
-      win_rate: winRate * 100,
-      cum_fees: results.cum_fees ?? null,
-      start_price: results.start_price ?? null,
-      end_price: results.end_price ?? null
+      total_pnl: results.net_pnl_quote,
+      total_return_pct: results.net_pnl,
+      max_drawdown_pct: results.max_drawdown_pct,
+      sharpe_ratio: results.sharpe_ratio,
+      total_volume: results.total_volume,
+      total_trades: results.total_executors_with_position,
+      win_rate: results.accuracy * 100,
     }
   }, [data.results, data.executors, timelineData])
 }
