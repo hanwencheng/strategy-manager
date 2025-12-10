@@ -36,6 +36,10 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
       },
       width: chartContainerRef.current.clientWidth,
       height: 400,
+      autoSize: false,
+      timeScale: {
+        timeVisible: true,      // show hh:mm (not just date)
+      },
     })
 
     console.log('Chart created')
@@ -75,7 +79,8 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
       const upperBandSeries = chart.addSeries(LineSeries, {
         color: 'rgba(33, 150, 243, 0.9)',
         lineWidth: 1,
-        title: 'BB Upper'
+        title: 'BB Upper',
+        crosshairMarkerVisible: false
       })
       //@ts-ignore
       upperBandSeries.setData(timelineData.map(kline => ({
@@ -87,16 +92,58 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
       const lowerBandSeries = chart.addSeries(LineSeries, {
         color: 'rgba(33, 150, 243, 0.9)',
         lineWidth: 1,
-        title: 'BB Lower'
+        title: 'BB Lower',
+        crosshairMarkerVisible: false,
       })
       //@ts-ignore
       lowerBandSeries.setData(timelineData.map(kline => ({
         time: Math.floor(kline.timestamp/1000),
         value: kline.bbl
       })))
-
-      
       console.log('Bollinger Bands added to chart')
+
+      // Add executor lifecycle lines
+      if (executorLifecycles && executorLifecycles.length > 0) {
+        console.log('Adding executor lifecycles:', executorLifecycles.length)
+
+        executorLifecycles.forEach((lifecycle, index) => {
+          // Determine line color based on PnL
+          const lineColor = lifecycle.netPnl > 0
+            ? 'rgba(49, 248, 31, 1)'   // Green for profit
+            : lifecycle.netPnl < 0
+            ? 'rgba(239, 48, 10, 1)'   // Red for loss
+            : 'rgb(127, 120, 119)' // Gray for neutral
+
+          // Create line series for this executor
+          const executorLineSeries = chart.addSeries(LineSeries, {
+            color: lineColor,
+            lineWidth: 1,
+            lastPriceAnimation: 0,
+            priceLineVisible: false
+          })
+
+          // Convert timestamps to seconds and create line data
+          const startTime = Math.floor(lifecycle.startTime / 1000)
+          const endTime = Math.floor(lifecycle.endTime / 1000)
+
+          const lineData = [
+            { time: startTime, value: lifecycle.entryPrice },
+            { time: endTime, value: lifecycle.closePrice }
+          ]
+
+          //@ts-ignore
+          executorLineSeries.setData(lineData)
+
+          console.log(`Added executor ${index + 1} line:`, {
+            netPnl: lifecycle.netPnl,
+            entryPrice: lifecycle.entryPrice,
+            closePrice: lifecycle.closePrice,
+            color: lineColor
+          })
+        })
+
+        console.log('All executor lifecycle lines added to chart')
+      }
     } else {
       console.warn('No kline data or config data yet')
     }
