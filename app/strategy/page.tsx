@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Save, Info, TrendingUp, Shield, Target, Clock, Rocket } from 'lucide-react'
+import { Save, TrendingUp, Shield, Target, Rocket } from 'lucide-react'
 import { StrategyGroupConfig, StrategyType, StrategyInfo } from '@/types'
 import { generateControllerConfigs } from '@/utils/configGenerator'
 import LevelsPreview from '@/components/LevelsPreview'
@@ -56,6 +56,28 @@ const strategyInfos: StrategyInfo[] = [
   }
 ]
 
+// Unified strategy configuration interface
+interface UnifiedStrategyConfig {
+  // Market configuration
+  connector_name: string
+  trading_pair: string
+
+  // Core strategy parameters
+  leverage: number
+  level_number: number
+  level_size: number
+  accumulate_pct: number
+  profit_pct: number
+  stop_loss_pct: number
+  time_limit_hours: number
+
+  // Base strategy specific fields
+  direction_buy: boolean
+  entry_price: number
+  profit_level_pct: number  // Different naming for legacy compatibility
+  time_limit: number        // Different naming for legacy compatibility
+}
+
 interface BacktestingFormData {
   connector_name: string
   trading_pair: string
@@ -83,57 +105,55 @@ interface BacktestingFormData {
   fee_pct: number
 }
 
+// Default configurations for different strategy types
+const defaultBaseStrategyConfig: UnifiedStrategyConfig = {
+  connector_name: 'hyperliquid_perpetual',
+  trading_pair: 'BTC-USD',
+  leverage: 20,
+  level_number: 8,
+  level_size: 50,
+  accumulate_pct: 0.01,
+  profit_pct: 0.01,
+  stop_loss_pct: 0.02,
+  time_limit_hours: 168,
+  // Base strategy specific fields
+  direction_buy: true,
+  entry_price: 50000,
+  profit_level_pct: 0.01,  // Same as profit_pct for consistency
+  time_limit: 168           // Same as time_limit_hours
+}
+
+const getDefaultBollingerFormData = (): BacktestingFormData => ({
+  connector_name: 'hyperliquid_perpetual',
+  trading_pair: 'ETH-USD',
+  candles_connector: 'binance_perpetual',
+  candles_trading_pair: 'ETH-USDT',
+  start_time: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+  end_time: new Date().toISOString().split('T')[0],
+  interval: '1h',
+  candleInterval: '5m',
+  time_limit_hours: 6,
+  bb_length: 20,
+  bb_std: 2.0,
+  bb_long_threshold: 0.1,
+  bb_short_threshold: 0.9,
+  total_amount_quote: 1000,
+  level_number: 5,
+  leverage: 10,
+  level_size: 100,
+  cooldown_time: 600,
+  accumulate_pct: 0.0015,
+  profit_pct: 0.0015,
+  stop_loss_pct: 0.0015,
+  stop_loss_waiting_time_hours: 6,
+  initial_balance: 1000,
+  fee_pct: 0.0006
+})
+
+
 export default function StrategyPage() {
-  const [config, setConfig] = useState<StrategyGroupConfig>({
-    direction_buy: true,
-    entry_price: 50000,
-    level_number: 5,
-    profit_level_pct: 0.02,
-    stop_loss_pct: 0.015,
-    accumulate_pct: 0.01,
-    level_size: 100,
-    time_limit: 168,
-    leverage: 10
-  })
-
-  const [formData, setFormData] = useState<BacktestingFormData>({
-    connector_name: 'hyperliquid_perpetual',
-    trading_pair: 'ETH-USD',
-    candles_connector: 'binance_perpetual',
-    candles_trading_pair: 'ETH-USDT',
-    start_time: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    end_time: new Date().toISOString().split('T')[0],
-    interval: '1h',
-    candleInterval: '5m',
-    time_limit_hours: 168,
-    bb_length: 20,
-    bb_std: 2.0,
-    bb_long_threshold: 0.1,
-    bb_short_threshold: 0.9,
-    total_amount_quote: 1000,
-    level_number: 5,
-    leverage: 10,
-    level_size: 100,
-    cooldown_time: 600,
-    accumulate_pct: 0.0015,
-    profit_pct: 0.0015,
-    stop_loss_pct: 0.0015,
-    stop_loss_waiting_time_hours: 6,
-    initial_balance: 1000,
-    fee_pct: 0.0006
-  })
-
-  const [baseConfig, setBaseConfig] = useState<BaseStrategyConfigData>({
-    connector_name: 'binance',
-    trading_pair: 'BTC-USDT',
-    leverage: 10,
-    level_number: 5,
-    level_size: 100,
-    accumulate_pct: 0.0015,
-    profit_pct: 0.0015,
-    stop_loss_pct: 0.0015,
-    time_limit_hours: 168
-  })
+  const [config, setConfig] = useState<UnifiedStrategyConfig>(defaultBaseStrategyConfig)
+  const [formData, setFormData] = useState<BacktestingFormData>(getDefaultBollingerFormData())
 
   const [selectedStrategy, setSelectedStrategy] = useState<StrategyType>(
     'strategy_dynamic_quick_stop'
@@ -143,54 +163,7 @@ export default function StrategyPage() {
   const [lastGenerated, setLastGenerated] = useState<string | null>(null)
   const [showBacktestingNotification, setShowBacktestingNotification] = useState(false)
 
-  // Handle prefilled config from backtesting
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search)
-      if (urlParams.get('from') === 'backtesting') {
-        const storedConfig = localStorage.getItem('backtesting_strategy_config')
-        if (storedConfig) {
-          try {
-            const parsedConfig = JSON.parse(storedConfig)
-            // Update form data with backtesting config (for Bollinger strategy)
-            setFormData(prev => ({
-              ...prev,
-              connector_name: parsedConfig.connector_name || prev.connector_name,
-              trading_pair: parsedConfig.trading_pair || prev.trading_pair,
-              leverage: parsedConfig.leverage || prev.leverage,
-              level_number: parsedConfig.level_number || prev.level_number,
-              level_size: parsedConfig.level_size || prev.level_size,
-              accumulate_pct: parsedConfig.accumulate_pct || prev.accumulate_pct,
-              profit_pct: parsedConfig.profit_pct || prev.profit_pct,
-              stop_loss_pct: parsedConfig.stop_loss_pct || prev.stop_loss_pct,
-              time_limit_hours: parsedConfig.time_limit_hours || prev.time_limit_hours,
-              bb_length: parsedConfig.bb_length || prev.bb_length,
-              bb_std: parsedConfig.bb_std || prev.bb_std,
-              bb_long_threshold: parsedConfig.bb_long_threshold || prev.bb_long_threshold,
-              bb_short_threshold: parsedConfig.bb_short_threshold || prev.bb_short_threshold
-            }))
-            setSelectedStrategy('bollinger_dynamic_bb_grid_v1')
-            setShowBacktestingNotification(true)
-            // Clean up localStorage
-            localStorage.removeItem('backtesting_strategy_config')
-            // Auto-hide notification after 5 seconds
-            setTimeout(() => setShowBacktestingNotification(false), 5000)
-          } catch (error) {
-            console.error('Failed to parse stored config:', error)
-          }
-        }
-      }
-    }
-  }, [])
-
-  // Sync config when Bollinger strategy is selected or formData changes
-  useEffect(() => {
-    if (selectedStrategy === 'bollinger_dynamic_bb_grid_v1') {
-      syncConfigWithFormData(formData)
-    }
-  }, [selectedStrategy, formData])
-
-  const handleConfigChange = (field: keyof StrategyGroupConfig, value: any) => {
+  const handleConfigChange = (field: keyof UnifiedStrategyConfig, value: any) => {
     setConfig(prev => ({
       ...prev,
       [field]: value
@@ -201,50 +174,61 @@ export default function StrategyPage() {
     // Update formData state
     setFormData(data)
 
-    // Sync with legacy config for compatibility with LevelsPreview
-    syncConfigWithFormData(data)
-  }
-
-  const syncConfigWithFormData = (data: BacktestingFormData) => {
+    // Update unified config for consistency
     setConfig(prev => ({
       ...prev,
       leverage: data.leverage,
       level_number: data.level_number,
       level_size: data.level_size,
       accumulate_pct: data.accumulate_pct,
-      profit_level_pct: data.profit_pct,
+      profit_pct: data.profit_pct,
       stop_loss_pct: data.stop_loss_pct,
-      time_limit: data.time_limit_hours,
+      time_limit_hours: data.time_limit_hours,
+      profit_level_pct: data.profit_pct,
+      time_limit: data.time_limit_hours
     }))
   }
 
   const handleBaseConfigChange = (field: keyof BaseStrategyConfigData, value: any) => {
-    setBaseConfig(prev => ({
-      ...prev,
-      [field]: value
-    }))
-    // Sync with legacy config for compatibility with LevelsPreview
-    if (field === 'leverage') handleConfigChange('leverage', value)
-    if (field === 'level_number') handleConfigChange('level_number', value)
-    if (field === 'level_size') handleConfigChange('level_size', value)
-    if (field === 'accumulate_pct') handleConfigChange('accumulate_pct', value)
+    handleConfigChange(field as keyof UnifiedStrategyConfig, value)
+
+    // Also update the corresponding legacy field names for compatibility
     if (field === 'profit_pct') handleConfigChange('profit_level_pct', value)
-    if (field === 'stop_loss_pct') handleConfigChange('stop_loss_pct', value)
     if (field === 'time_limit_hours') handleConfigChange('time_limit', value)
   }
 
   const selectStrategy = (strategyName: StrategyType) => {
     setSelectedStrategy(strategyName)
+
+    // Reset to appropriate defaults based on strategy type
+    if (strategyName === 'bollinger_dynamic_bb_grid_v1') {
+      // Reset to Bollinger strategy defaults
+      const bollingerDefaults = getDefaultBollingerFormData()
+      setFormData({ ...bollingerDefaults })
+    } else {
+      // Reset to base strategy defaults
+      setConfig({ ...defaultBaseStrategyConfig })
+    }
   }
 
   const handleSave = async () => {
     setIsGenerating(true)
     try {
       const isBollingerStrategy = selectedStrategy === 'bollinger_dynamic_bb_grid_v1'
-      const tradingPair = isBollingerStrategy ? formData.trading_pair : baseConfig.trading_pair
+      const tradingPair = isBollingerStrategy ? formData.trading_pair : config.trading_pair
 
       await generateControllerConfigs(
-        config,
+        {
+          direction_buy: config.direction_buy,
+          entry_price: config.entry_price,
+          level_number: config.level_number,
+          profit_level_pct: config.profit_level_pct,
+          stop_loss_pct: config.stop_loss_pct,
+          accumulate_pct: config.accumulate_pct,
+          level_size: config.level_size,
+          time_limit: config.time_limit,
+          leverage: config.leverage
+        },
         [selectedStrategy],
         tradingPair,
         isBollingerStrategy ? {
@@ -345,7 +329,17 @@ export default function StrategyPage() {
             ) : (
               /* Other strategies use simplified BaseStrategyConfig */
               <BaseStrategyConfig
-                data={baseConfig}
+                data={{
+                  connector_name: config.connector_name,
+                  trading_pair: config.trading_pair,
+                  leverage: config.leverage,
+                  level_number: config.level_number,
+                  level_size: config.level_size,
+                  accumulate_pct: config.accumulate_pct,
+                  profit_pct: config.profit_pct,
+                  stop_loss_pct: config.stop_loss_pct,
+                  time_limit_hours: config.time_limit_hours
+                }}
                 onChange={handleBaseConfigChange}
                 showBollingerConfig={false}
                 showMarketConfig={true}
@@ -395,7 +389,15 @@ export default function StrategyPage() {
             {selectedStrategy !== 'bollinger_dynamic_bb_grid_v1' && (
               <div className="mt-8">
                 <LevelsPreview
-                  config={config}
+                  config={{
+                    direction_buy: config.direction_buy,
+                    entry_price: config.entry_price,
+                    level_number: config.level_number,
+                    profit_level_pct: config.profit_level_pct,
+                    stop_loss_pct: config.stop_loss_pct,
+                    accumulate_pct: config.accumulate_pct,
+                    level_size: config.level_size,
+                  }}
                   strategyType={selectedStrategy}
                   title="Calculated Levels Preview"
                   showStrategyInfo={true}

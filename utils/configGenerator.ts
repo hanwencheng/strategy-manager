@@ -44,20 +44,13 @@ export async function generateControllerConfigs(
       controller_name: strategy,
       controller_type: strategy === 'bollinger_dynamic_bb_grid_v1' ? 'dynamic_bb_grid' : 'market_making',
       candles_config: [],
-
-      // Trading pair configuration
       connector_name: connectorMapping[strategy],
       trading_pair: trading_pair,
-
-      // Strategy parameters
-      direction_buy: baseConfig.direction_buy,
-      entry_price: baseConfig.entry_price,
       level_number: baseConfig.level_number,
       profit_level_pct: baseConfig.profit_level_pct,
       stop_loss_pct: baseConfig.stop_loss_pct,
       accumulate_pct: baseConfig.accumulate_pct,
       level_size: baseConfig.level_size,
-      time_limit: baseConfig.time_limit,
       leverage: baseConfig.leverage
     }
 
@@ -65,16 +58,22 @@ export async function generateControllerConfigs(
     if (strategy === 'bollinger_dynamic_bb_grid_v1' && bollingerConfig) {
       controllerConfig = {
         ...controllerConfig,
-        // Bollinger Bands parameters
         bb_length: bollingerConfig.bb_length || 20,
         bb_std: bollingerConfig.bb_std || 2.0,
         bb_long_threshold: bollingerConfig.bb_long_threshold || 0.1,
         bb_short_threshold: bollingerConfig.bb_short_threshold || 0.9,
-        // Candles configuration
         candles_connector: connectorMapping[strategy],
         candles_trading_pair: trading_pair,
         interval: bollingerConfig.interval
       }
+    } else {
+      controllerConfig = {
+        ...controllerConfig,
+        entry_price: baseConfig.entry_price,
+        direction_buy: baseConfig.direction_buy,
+        time_limit: baseConfig.time_limit,
+      }
+
     }
 
     return {
