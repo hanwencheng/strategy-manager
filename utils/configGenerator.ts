@@ -1,6 +1,7 @@
 import yaml from 'js-yaml'
-import { StrategyGroupConfig, StrategyType, StrategyInfo } from '@/types'
+import { StrategyGroupConfig, StrategyType } from '@/types'
 import { API_CONFIG } from '@/lib/config'
+import { BollingerControllerName } from '@/types/strategy';
 
 // Strategy configurations with their skew values
 const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: number }> = {
@@ -8,7 +9,7 @@ const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: nu
   'strategy_longterm_quick_stop': { profitSkew: 0, stopLossSkew: 0 },
   'strategy_dynamic_conservative_stop': { profitSkew: 1, stopLossSkew: 1 },
   'strategy_longterm_conservative_stop': { profitSkew: 0, stopLossSkew: 1 },
-  'bollinger_dynamic_bb_grid_v1': { profitSkew: 1, stopLossSkew: 1 }
+  [BollingerControllerName]: { profitSkew: 1, stopLossSkew: 1 }
 }
 
 const connectorMapping = {
@@ -16,98 +17,45 @@ const connectorMapping = {
   'strategy_longterm_quick_stop': 'hyperliquid_perpetual',
   'strategy_dynamic_conservative_stop': 'hyperliquid_perpetual',
   'strategy_longterm_conservative_stop': 'hyperliquid_perpetual',
-  'bollinger_dynamic_bb_grid_v1': 'binance_perpetual'
+  [BollingerControllerName]: 'binance_perpetual'
 }
 
-export async function generateControllerConfigs(
-  baseConfig: StrategyGroupConfig,
-  strategies: StrategyType[],
-  trading_pair: string = 'BTC-USD',
-  bollingerConfig?: {
-    bb_length: number;
-    bb_std: number;
-    bb_long_threshold: number;
-    bb_short_threshold: number;
-    interval:string;
-    stop_loss_waiting_time_hours: number;
-    time_limit_hours: number;
-    cooldown_time: number;
-    candles_connector: string;
-    candles_trading_pair: string;
-  }
-) {
-  const configs = strategies.map(strategy => {
-    const configId = `${strategy}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-
-    let controllerConfig: any = {
-      id: configId,
-      controller_name: strategy,
-      controller_type: strategy === 'bollinger_dynamic_bb_grid_v1' ? 'dynamic_bb_grid' : 'market_making',
-      candles_config: [],
-      connector_name: connectorMapping[strategy],
-      trading_pair: trading_pair,
-      level_number: baseConfig.level_number,
-      profit_level_pct: baseConfig.profit_level_pct,
-      stop_loss_pct: baseConfig.stop_loss_pct,
-      accumulate_pct: baseConfig.accumulate_pct,
-      level_size: baseConfig.level_size,
-      leverage: baseConfig.leverage
-    }
-
-    // Add Bollinger-specific configuration if it's a Bollinger strategy
-    if (strategy === 'bollinger_dynamic_bb_grid_v1' && bollingerConfig) {
-      controllerConfig = {
-        ...controllerConfig,
-        bb_length: bollingerConfig.bb_length || 20,
-        bb_std: bollingerConfig.bb_std || 2.0,
-        bb_long_threshold: bollingerConfig.bb_long_threshold || 0.1,
-        bb_short_threshold: bollingerConfig.bb_short_threshold || 0.9,
-        candles_connector: connectorMapping[strategy],
-        candles_trading_pair: trading_pair,
-        interval: bollingerConfig.interval
-      }
-    } else {
-      controllerConfig = {
-        ...controllerConfig,
-        entry_price: baseConfig.entry_price,
-        direction_buy: baseConfig.direction_buy,
-        time_limit: baseConfig.time_limit,
-      }
-
-    }
-
-    return {
-      filename: `${configId}.yml`,
-      content: yaml.dump(controllerConfig, {
-        lineWidth: -1,
-        noRefs: true,
-        quotingType: '"'
-      })
-    }
-  })
-
-  // Send configs to API to save
-  for (const config of configs) {
-    try {
-      const response = await fetch(API_CONFIG.getEndpoint('controllers/configs/' + config.filename.replace('.yml', '')), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': API_CONFIG.getAuthHeader()
-        },
-        body: JSON.stringify(yaml.load(config.content))
-      })
-
-      if (!response.ok) {
-        throw new Error(`Failed to save config ${config.filename}`)
-      }
-    } catch (error) {
-      console.error(`Error saving config ${config.filename}:`, error)
-      throw error
-    }
+export async function postConfig(controller_type: string, controllerName: string, formData: any) {
+  const configId = `test-${controller_type}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+  const controllerConfig = {
+    ...formData,
+    controller_type,
+    id: configId,
+    controller_name: controllerName
   }
 
-  return configs
+  const controllerConfigFile = {
+    filename: `${configId}.yml`,
+    content: yaml.dump(controllerConfig, {
+      lineWidth: -1,
+      noRefs: true,
+      quotingType: '"'
+    })
+  }
+
+  try {
+    const response = await fetch(API_CONFIG.getEndpoint('controllers/configs/' + controllerConfigFile.filename.replace('.yml', '')), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': API_CONFIG.getAuthHeader()
+      },
+      body: JSON.stringify(yaml.load(controllerConfigFile.content))
+    })
+
+    if (!response.ok) {
+      throw new Error(`Failed to save config ${controllerConfigFile.filename}`)
+    }
+  } catch (error) {
+    console.error(`Error saving config ${controllerConfigFile.filename}:`, error)
+    throw error
+  }
+
 }
 
 export function calculateStrategyLevels(config: StrategyGroupConfig, strategyType?: StrategyType) {
@@ -120,7 +68,7 @@ export function calculateStrategyLevels(config: StrategyGroupConfig, strategyTyp
   const stop_loss_skew = skews.stopLossSkew
 
   // Calculate final levels using API definition
-  const finalProfitLevel = config.entry_price * (1 + direction * config.level_number * config.profit_level_pct)
+  const finalProfitLevel = config.entry_price * (1 + direction * config.level_number * config.profit_pct)
 
   const finalAccumulatePrice = config.entry_price * (
     1 - config.level_number * config.accumulate_pct * direction
@@ -140,7 +88,7 @@ export function calculateStrategyLevels(config: StrategyGroupConfig, strategyTyp
 
     // Calculate profit level price - exact API formula
     const profitPrice = finalProfitLevel - (
-      i * config.profit_level_pct * config.entry_price * direction * profit_skew
+      i * config.profit_pct * config.entry_price * direction * profit_skew
     )
 
     // Calculate stop loss level price - exact API formula

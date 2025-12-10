@@ -63,13 +63,13 @@ export interface ControllerConfig {
     entry_price: number;
     level_number: number;
     level_pct?: number;
-    profit_level_pct: number;
+    profit_pct: number;
     stop_loss_pct: number;
     accumulate_pct: number;
     level_size: number;
     leverage: number;
-    time_limit: number;
-    candles_config?: any[];
+    time_limit_hours: number;
+    candles_config: any[];
   };
   performance: {
     realized_pnl_quote: number;

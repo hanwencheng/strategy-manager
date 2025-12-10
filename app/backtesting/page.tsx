@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import BacktestingForm from '@/components/BacktestingForm'
 import { BacktestingVisualization } from '@/components/backtesting'
 import { API_CONFIG } from '@/lib/config'
+import { BacktestingFormData, buildBollingerBacktestingConfig, defaultBollingerFormData } from '@/types/strategy'
 
 interface BacktestingResult {
   success: boolean
@@ -18,62 +19,22 @@ export default function BacktestingPage() {
   const [backtestingParams, setBacktestingParams] = useState<any>(null)
   const [formConfig, setFormConfig] = useState<any>(null)
 
-  const handleRunBacktest = async (formData: any) => {
+  const handleRunBacktest = async (formData: BacktestingFormData) => {
     setIsRunning(true)
     setResult({ success: false, processing: true })
     setFormConfig(formData)
 
     try {
       // Convert dates to Unix timestamps
-      const startTimestamp = Math.floor(new Date(formData.start_time + 'T00:00:00Z').getTime() / 1000)
-      const endTimestamp = Math.floor(new Date(formData.end_time + 'T23:59:59Z').getTime() / 1000)
-
-      // Prepare controller config based on form data
-      const controllerConfig = {
-        controller_name: 'bollinger_dynamic_bb_grid_v1',
-        controller_type: 'dynamic_bb_grid',
-
-        // Trading Configuration
-        connector_name: formData.connector_name,
-        trading_pair: formData.trading_pair,
-
-        // Candles Configuration
-        candles_connector: formData.candles_connector || formData.connector_name,
-        candles_trading_pair: formData.candles_trading_pair || formData.trading_pair,
-        interval: formData.interval,
-
-        // Bollinger Bands Parameters
-        bb_length: formData.bb_length,
-        bb_std: formData.bb_std,
-        bb_long_threshold: formData.bb_long_threshold,
-        bb_short_threshold: formData.bb_short_threshold,
-
-        // Grid Configuration
-        level_number: formData.level_number,
-        leverage: formData.leverage,
-        level_size: formData.level_size,
-        accumulate_pct: formData.accumulate_pct,
-        cooldown_time: formData.cooldown_time,
-        profit_pct: formData.profit_pct,
-        stop_loss_pct: formData.stop_loss_pct,
-
-        // Time Management
-        stop_loss_waiting_time_hours: formData.stop_loss_waiting_time_hours,
-
-        // Default values for required fields
-        profit_skew: 1.0,
-        stop_loss_skew: 1.0,
-        time_limit_hours: formData.time_limit_hours,
-        position_mode: 'ONEWAY'
-      }
+      const backTestingConfig = buildBollingerBacktestingConfig(formData)
 
       // Prepare API request body
       const requestBody = {
-        start_time: startTimestamp,
-        end_time: endTimestamp,
+        start_time: new Date(formData.start_time).getTime()/1000,
+        end_time: new Date(formData.end_time).getTime()/1000,
         backtesting_resolution: formData.candleInterval,
         trade_cost: formData.fee_pct,
-        config: controllerConfig
+        config: backTestingConfig
       }
 
       console.log('Sending backtesting request:', requestBody)
@@ -100,8 +61,8 @@ export default function BacktestingPage() {
         connector_name: formData.connector_name,
         trading_pair: formData.trading_pair,
         interval: formData.candleInterval,
-        start_time: startTimestamp,
-        end_time: endTimestamp
+        start_time: formData.start_time,
+        end_time: formData.end_time
       })
 
     } catch (error) {
@@ -136,6 +97,11 @@ export default function BacktestingPage() {
             <BacktestingForm
               onSubmit={handleRunBacktest}
               isRunning={isRunning}
+              initialData={{
+                ...defaultBollingerFormData,
+                connector_name: 'binance_perpetual',
+                trading_pair: 'ETH-USDT',
+              }}
             />
           </div>
         </div>

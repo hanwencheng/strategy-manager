@@ -3,11 +3,11 @@ export interface StrategyGroupConfig {
   direction_buy: boolean;
   entry_price: number;
   level_number: number;
-  profit_level_pct: number;
+  profit_pct: number;
   stop_loss_pct: number;
   accumulate_pct: number;
   level_size: number;
-  time_limit: number;
+  time_limit_hours: number;
   leverage: number;
 }
 
@@ -22,11 +22,11 @@ export interface ControllerConfig {
   entry_price: number;
   level_number: number;
   level_pct: number;
-  profit_level_pct: number;
+  profit_pct: number;
   stop_loss_pct: number;
   accumulate_pct: number;
   level_size: number;
-  time_limit: number;
+  time_limit_hours: number;
   leverage: number;
 }
 

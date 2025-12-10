@@ -90,7 +90,7 @@ const EnhancedInstanceDetails: React.FC<EnhancedInstanceDetailsProps> = ({
                   </div>
                   <div>
                     <p className="text-gray-400">Profit Level %</p>
-                    <p className="text-light font-medium">{(controller.config.profit_level_pct * 100).toFixed(2)}%</p>
+                    <p className="text-light font-medium">{(controller.config.profit_pct * 100).toFixed(2)}%</p>
                   </div>
                   <div>
                     <p className="text-gray-400">Stop Loss %</p>
@@ -102,7 +102,7 @@ const EnhancedInstanceDetails: React.FC<EnhancedInstanceDetailsProps> = ({
                   </div>
                   <div>
                     <p className="text-gray-400">Time Limit</p>
-                    <p className="text-light font-medium">{controller.config.time_limit}h</p>
+                    <p className="text-light font-medium">{controller.config.time_limit_hours}h</p>
                   </div>
                 </div>
 
@@ -112,7 +112,7 @@ const EnhancedInstanceDetails: React.FC<EnhancedInstanceDetailsProps> = ({
                     config={{
                       entry_price: controller.config.entry_price,
                       level_number: controller.config.level_number,
-                      profit_level_pct: controller.config.profit_level_pct,
+                      profit_pct: controller.config.profit_pct,
                       stop_loss_pct: controller.config.stop_loss_pct,
                       accumulate_pct: controller.config.accumulate_pct,
                       direction_buy: controller.config.direction_buy,

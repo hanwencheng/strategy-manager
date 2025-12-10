@@ -23,17 +23,6 @@ const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetr
       const strategyConfig = {
         connector_name: backtestingParams.connector_name,
         trading_pair: backtestingParams.trading_pair,
-        leverage: backtestingParams.leverage || 10,
-        level_number: backtestingParams.level_number || 5,
-        level_size: backtestingParams.level_size || 100,
-        accumulate_pct: backtestingParams.accumulate_pct || 0.01,
-        profit_pct: backtestingParams.profit_pct || 0.02,
-        stop_loss_pct: backtestingParams.stop_loss_pct || 0.015,
-        time_limit_hours: backtestingParams.time_limit_hours || 24,
-        bb_length: backtestingParams.bb_length || 20,
-        bb_std: backtestingParams.bb_std || 2.0,
-        bb_long_threshold: backtestingParams.bb_long_threshold || 0.1,
-        bb_short_threshold: backtestingParams.bb_short_threshold || 0.9
       }
 
       // Store config in localStorage for the strategy page to pick up

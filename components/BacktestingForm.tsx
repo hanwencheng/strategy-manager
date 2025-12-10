@@ -1,53 +1,14 @@
 'use client'
 
 import React, { useState } from 'react'
-
-interface BacktestingFormData {
-  // Market Configuration
-  connector_name: string
-  trading_pair: string
-
-  // Time Configuration
-  start_time: string
-  end_time: string
-
-  // Candles Configuration
-  candles_connector: string
-  candles_trading_pair: string
-  interval: string
-  candleInterval: string
-  time_limit_hours: number
-
-  // Bollinger Bands Parameters
-  bb_length: number
-  bb_std: number
-  bb_long_threshold: number
-  bb_short_threshold: number
-
-  // Grid Configuration
-  total_amount_quote: number
-  level_number: number
-  leverage: number
-  level_size: number
-  cooldown_time: number
-  accumulate_pct: number
-  profit_pct: number
-
-  // Stop Loss Configuration
-  stop_loss_pct: number
-  stop_loss_waiting_time_hours: number
-
-  // Advanced Configuration
-  initial_balance: number
-  fee_pct: number
-}
+import { BacktestingFormData, getDefaultFormData, BollingerStrategyConfig } from '@/types/strategy';
 
 interface BacktestingFormProps {
   onSubmit: (data: BacktestingFormData) => void
   isRunning: boolean
   submitButtonText?: string
   showSubmitButton?: boolean
-  initialData?: Partial<BacktestingFormData>
+  initialData: BollingerStrategyConfig
 }
 
 const BacktestingForm: React.FC<BacktestingFormProps> = ({
@@ -57,45 +18,9 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
   showSubmitButton = true,
   initialData
 }) => {
+  const defaultFormData = getDefaultFormData()
   const [formData, setFormData] = useState<BacktestingFormData>({
-    // Market Configuration
-    connector_name: 'binance',
-    trading_pair: 'ETH-USDT',
-    candles_connector: 'binance_perpetual',
-    candles_trading_pair: 'ETH-USDT',
-
-    // Time Configuration (default to last 30 days)
-    start_time: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    end_time: new Date().toISOString().split('T')[0],
-
-    // Candles Configuration
-    interval: '1h',
-    candleInterval: '5m',
-    leverage: 10,
-
-    // Bollinger Bands Parameters
-    bb_length: 20,
-    bb_std: 2,
-    bb_long_threshold: 0.1,
-    bb_short_threshold: 0.9,
-
-    // Grid Configuration
-    total_amount_quote: 100,
-    level_number: 5,
-    accumulate_pct: 0.0015,
-    profit_pct: 0.0015,
-    level_size: 1000,
-    cooldown_time: 600,
-    time_limit_hours: 6,
-
-    // Stop Loss Configuration
-    stop_loss_pct: 0.0015,
-    stop_loss_waiting_time_hours: 6,
-
-    // Advanced Configuration
-    initial_balance: 1000,
-    fee_pct: 0.0006,
-    // Merge with initialData if provided
+    ...defaultFormData,
     ...initialData
   })
 
@@ -104,7 +29,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
       ...formData,
       [field]: value
     }
-    if(field = 'trading_pair')
+    if(field == 'trading_pair')
       newData.candles_trading_pair = value.split('-')[0].toUpperCase() + '-USDT'
     setFormData(newData)
   }

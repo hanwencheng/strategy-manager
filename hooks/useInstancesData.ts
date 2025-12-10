@@ -162,12 +162,13 @@ export function useInstancesData() {
                 entry_price: 0,
                 level_number: 0,
                 level_pct: 0,
-                profit_level_pct: 0.02,
+                profit_pct: 0.02,
                 stop_loss_pct: 0.015,
                 accumulate_pct: 0.01,
                 level_size: 0,
                 leverage: 0,
-                time_limit: 0
+                time_limit_hours: 0,
+                candles_config: []
               }
 
               let controller_name = 'Unknown'
@@ -182,12 +183,12 @@ export function useInstancesData() {
                   entry_price: configData.entry_price || 0,
                   level_number: configData.level_number || 0,
                   level_pct: configData.level_pct || 0,
-                  profit_level_pct: configData.profit_level_pct || 0.02,
+                  profit_pct: configData.profit_pct || 0.02,
                   stop_loss_pct: configData.stop_loss_pct || 0.015,
                   accumulate_pct: configData.accumulate_pct || 0.01,
                   level_size: configData.level_size || 0,
                   leverage: configData.leverage || 0,
-                  time_limit: configData.time_limit || 0,
+                  time_limit_hours: configData.time_limit_hours || 0,
                   candles_config: configData.candles_config || []
                 }
                 controller_name = configData.controller_name || 'Unknown'

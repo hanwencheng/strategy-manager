@@ -1,4 +1,5 @@
 import { StrategyType } from '@/types'
+import { BollingerControllerName } from '@/types/strategy';
 
 // Strategy configurations with their skew values - matches API side implementation
 const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: number }> = {
@@ -6,14 +7,14 @@ const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: nu
   'strategy_longterm_quick_stop': { profitSkew: 0, stopLossSkew: 0 },
   'strategy_dynamic_conservative_stop': { profitSkew: 1, stopLossSkew: 1 },
   'strategy_longterm_conservative_stop': { profitSkew: 0, stopLossSkew: 1 },
-  'bollinger_dynamic_bb_grid_v1': { profitSkew: 1, stopLossSkew: 1 }
+  [BollingerControllerName]: { profitSkew: 1, stopLossSkew: 1 }
 }
 
 interface LevelsPreviewProps {
   config: {
     entry_price: number
     level_number: number
-    profit_level_pct: number
+    profit_pct: number
     stop_loss_pct: number
     accumulate_pct: number
     direction_buy: boolean
@@ -46,7 +47,7 @@ export default function LevelsPreview({
 
   const calculateFinalProfitLevel = () => {
     const direction = config.direction_buy ? 1 : -1
-    return config.entry_price * (1 + direction * config.level_number * config.profit_level_pct)
+    return config.entry_price * (1 + direction * config.level_number * config.profit_pct)
   }
 
   const calculateFinalStopLossLevel = () => {
@@ -101,7 +102,7 @@ export default function LevelsPreview({
       // Take profit price for this level
       const finalProfitLevel = calculateFinalProfitLevel()
       const profitPrice = finalProfitLevel - (
-        i * config.profit_level_pct * config.entry_price * direction * skews.profitSkew
+        i * config.profit_pct * config.entry_price * direction * skews.profitSkew
       )
 
       // Calculate profit for this level: (exit - entry) * level_size * direction
@@ -248,7 +249,7 @@ export default function LevelsPreview({
               const skews = getStrategySkews()
               // Calculate profit level price for this specific level - exact API formula
               const price = finalProfitLevel - (
-                levelIndex * config.profit_level_pct * config.entry_price *
+                levelIndex * config.profit_pct * config.entry_price *
                 direction * skews.profitSkew
               )
               return (

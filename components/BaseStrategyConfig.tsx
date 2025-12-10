@@ -15,12 +15,6 @@ export interface BaseStrategyConfigData {
   profit_pct: number
   stop_loss_pct: number
   time_limit_hours: number
-
-  // Bollinger Bands Parameters (optional for strategy configs)
-  bb_length?: number
-  bb_std?: number
-  bb_long_threshold?: number
-  bb_short_threshold?: number
 }
 
 interface BaseStrategyConfigProps {

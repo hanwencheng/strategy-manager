@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings, X, Edit } from 'lucide-react'
 import { DeploymentConfig, ControllerConfig } from '@/types'
 import { API_CONFIG } from '@/lib/config'
+import { BollingerControllerName } from '@/types/strategy'
 
 interface Account {
   name: string;
@@ -456,7 +457,7 @@ export default function DeploymentPage() {
       'strategy_longterm_quick_stop': 'Long-term Quick Stop',
       'strategy_dynamic_conservative_stop': 'Dynamic Conservative Stop',
       'strategy_longterm_conservative_stop': 'Long-term Conservative Stop',
-      'bollinger_dynamic_bb_grid_v1': 'Bollinger Dynamic Grid'
+      [BollingerControllerName]: 'Bollinger Dynamic Grid'
     }
     return nameMap[controllerName] || controllerName
   }
@@ -926,8 +927,8 @@ export default function DeploymentPage() {
                   </label>
                   <input
                     type="number"
-                    value={editConfig.editedConfig.time_limit || 0}
-                    onChange={(e) => handleConfigFieldChange('time_limit', parseInt(e.target.value) || 0)}
+                    value={editConfig.editedConfig.time_limit_hours || 0}
+                    onChange={(e) => handleConfigFieldChange('time_limit_hours', parseInt(e.target.value) || 0)}
                     min="1"
                     max="168"
                     className="w-full"
