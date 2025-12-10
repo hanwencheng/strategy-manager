@@ -7,7 +7,7 @@ import { UnifiedStrategyConfig, BollingerStrategyConfig, defaultBollingerFormDat
 import { postConfig } from '@/utils/configGenerator'
 import LevelsPreview from '@/components/LevelsPreview'
 import BacktestingForm from '@/components/BacktestingForm'
-import BaseStrategyConfig, { BaseStrategyConfigData } from '@/components/BaseStrategyConfig'
+import BaseStrategyConfig from '@/components/BaseStrategyConfig'
 
 const strategyInfos: StrategyInfo[] = [
   {

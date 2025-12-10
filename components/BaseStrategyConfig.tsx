@@ -1,25 +1,11 @@
 'use client'
 
+import { UnifiedStrategyConfig } from '@/types/strategy'
 import React from 'react'
 
-export interface BaseStrategyConfigData {
-  // Market Configuration
-  connector_name: string
-  trading_pair: string
-  leverage: number
-
-  // Grid Configuration
-  level_number: number
-  level_size: number
-  accumulate_pct: number
-  profit_pct: number
-  stop_loss_pct: number
-  time_limit_hours: number
-}
-
 interface BaseStrategyConfigProps {
-  data: BaseStrategyConfigData
-  onChange: (field: keyof BaseStrategyConfigData, value: any) => void
+  data: UnifiedStrategyConfig
+  onChange: (field: keyof UnifiedStrategyConfig, value: any) => void
   showBollingerConfig?: boolean
   showMarketConfig?: boolean
 }
@@ -27,7 +13,6 @@ interface BaseStrategyConfigProps {
 const BaseStrategyConfig: React.FC<BaseStrategyConfigProps> = ({
   data,
   onChange,
-  showBollingerConfig = false,
   showMarketConfig = true
 }) => {
   const exchanges = ['binance', 'binance_perpetual', 'hyperliquid_perpetual']
@@ -89,77 +74,6 @@ const BaseStrategyConfig: React.FC<BaseStrategyConfigProps> = ({
         </div>
       )}
 
-      {/* Bollinger Bands Parameters */}
-      {showBollingerConfig && (
-        <div className="space-y-4">
-          <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-            Bollinger Bands Parameters
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
-                BB Length
-              </label>
-              <input
-                type="number"
-                value={data.bb_length || 20}
-                onChange={(e) => onChange('bb_length', parseInt(e.target.value) || 20)}
-                className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-                min="5"
-                max="50"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
-                BB Standard Deviation
-              </label>
-              <input
-                type="number"
-                value={data.bb_std || 2.0}
-                onChange={(e) => onChange('bb_std', parseFloat(e.target.value) || 2.0)}
-                className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-                min="0"
-                max="10"
-                step="0.1"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
-                Long Threshold (BBP &lt; threshold = BUY)
-              </label>
-              <input
-                type="number"
-                value={data.bb_long_threshold || 0.1}
-                onChange={(e) => onChange('bb_long_threshold', parseFloat(e.target.value) || 0.1)}
-                className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-                min="0"
-                max="1"
-                step="0.01"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
-                Short Threshold (BBP &gt; threshold = SELL)
-              </label>
-              <input
-                type="number"
-                value={data.bb_short_threshold || 0.9}
-                onChange={(e) => onChange('bb_short_threshold', parseFloat(e.target.value) || 0.9)}
-                className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-                min="0"
-                max="1"
-                step="0.01"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Grid Configuration */}
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
           Grid Configuration
