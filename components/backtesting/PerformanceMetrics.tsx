@@ -1,18 +1,21 @@
 import React, { useState } from 'react'
 import { Save, Rocket } from 'lucide-react'
-import { BacktestingData, PerformanceMetrics as PerformanceMetricsType, BacktestingParams } from './types'
+import { BacktestingData, PerformanceMetrics as PerformanceMetricsType } from './types'
+import { BacktestingFormData, BollingerControllerName } from '@/types/strategy'
+import { postConfig } from '@/utils/configGenerator'
 
 interface PerformanceMetricsProps {
   performanceMetrics: PerformanceMetricsType
   data: BacktestingData
-  backtestingParams?: BacktestingParams
+  formConfig: BacktestingFormData
 }
 
-const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetrics, data, backtestingParams }) => {
+const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetrics, data, formConfig }) => {
   const [isCreatingStrategy, setIsCreatingStrategy] = useState(false)
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
 
   const handleMakeStrategy = async () => {
-    if (!backtestingParams) {
+    if (!formConfig) {
       alert('Backtesting parameters not available')
       return
     }
@@ -21,15 +24,15 @@ const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetr
     try {
       // Navigate to strategy page with prefilled config from backtesting results
       const strategyConfig = {
-        connector_name: backtestingParams.connector_name,
-        trading_pair: backtestingParams.trading_pair,
+        connector_name: formConfig.connector_name,
+        trading_pair: formConfig.trading_pair,
       }
 
       // Store config in localStorage for the strategy page to pick up
-      localStorage.setItem('backtesting_strategy_config', JSON.stringify(strategyConfig))
+      await postConfig('dynamic_bb_grid', BollingerControllerName, formConfig)
 
-      // Navigate to strategy page
-      window.location.href = '/strategy?from=backtesting'
+      // Show success popup
+      setShowSuccessModal(true)
     } catch (error) {
       console.error('Failed to create strategy:', error)
       alert('Failed to create strategy. Please try again.')
@@ -45,7 +48,7 @@ const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetr
         {performanceMetrics.total_pnl !== null && performanceMetrics.total_pnl > 0 && (
           <button
             onClick={handleMakeStrategy}
-            disabled={isCreatingStrategy || !backtestingParams}
+            disabled={isCreatingStrategy || !formConfig}
             className="btn-primary flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isCreatingStrategy ? (
@@ -113,6 +116,43 @@ const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetr
                 <div className="text-xl font-bold text-gray-900">{count}</div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="text-center">
+              <div className="w-12 h-12 mx-auto mb-4 bg-green-100 rounded-full flex items-center justify-center">
+                <Rocket className="w-6 h-6 text-green-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                Strategy Created Successfully!
+              </h3>
+              <p className="text-gray-600 mb-6">
+                Your Bollinger Band strategy configuration has been saved and is ready to deploy.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowSuccessModal(false)}
+                  className="flex-1 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                >
+                  Close
+                </button>
+                <button
+                  onClick={() => {
+                    setShowSuccessModal(false)
+                    // Navigate to strategies page
+                    window.location.href = '/strategies'
+                  }}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Go to Strategies
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
