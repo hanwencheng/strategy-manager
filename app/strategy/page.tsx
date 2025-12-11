@@ -189,8 +189,8 @@ export default function StrategyPage() {
               <BacktestingForm
                 onSubmit={handleFormSubmit}
                 isRunning={false}
-                showSubmitButton={false}
                 initialData={formData}
+                submitButtonText="Save the Strategy Parameter"
               />
             ) : (
               /* Other strategies use simplified BaseStrategyConfig */

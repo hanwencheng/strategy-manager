@@ -11,23 +11,52 @@ export interface StrategyGroupConfig {
   leverage: number;
 }
 
-export interface ControllerConfig {
+// Base interface for all controller configs
+export interface BaseControllerConfig {
   id: string;
   controller_name: string;
   controller_type: string;
-  candles_config: any[];
   connector_name: string;
   trading_pair: string;
-  direction_buy: boolean;
-  entry_price: number;
   level_number: number;
-  level_pct: number;
-  profit_pct: number;
-  stop_loss_pct: number;
-  accumulate_pct: number;
   level_size: number;
+  accumulate_pct: number;
+  stop_loss_pct: number;
   time_limit_hours: number;
   leverage: number;
+}
+
+// Market Making specific config
+export interface MarketMakingControllerConfig extends BaseControllerConfig {
+  controller_type: 'market_making';
+  candles_config: any[];
+  direction_buy: boolean;
+  entry_price: number;
+  level_pct?: number;
+  profit_pct: number;
+}
+
+// Dynamic BB Grid specific config
+export interface DynamicBBGridControllerConfig extends BaseControllerConfig {
+  controller_type: 'dynamic_bb_grid';
+  position_mode: string;
+  candles_connector: string;
+  candles_trading_pair: string;
+  interval: string;
+  profit_pct: number;
+  bb_length: number;
+  bb_std: number;
+  bb_weak_threshold: number;
+  bb_strong_threshold: number;
+  stop_loss_waiting_time_hours: number;
+  cooldown_time: number;
+  profit_skew: number;
+  stop_loss_skew: number;
+  reverse_skew: number;
+}
+
+// Union type for all controller configs
+export type ControllerConfig = MarketMakingControllerConfig | DynamicBBGridControllerConfig;
 }
 
 // Deployment Types

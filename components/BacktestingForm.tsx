@@ -15,7 +15,6 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
   onSubmit,
   isRunning,
   submitButtonText = 'Run Backtest',
-  showSubmitButton = true,
   initialData
 }) => {
   const defaultFormData = getDefaultFormData()
@@ -352,27 +351,25 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
         </div>
         
       </div>
-      {/* Submit Button */}
-      {showSubmitButton && (
-        <button
-          type="submit"
-          disabled={isRunning}
-          className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
-            isRunning
-              ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
-              : 'btn-primary'
-          }`}
-        >
-          {isRunning ? (
-            <div className="flex items-center justify-center">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-              Running {submitButtonText}...
-            </div>
-          ) : (
-            submitButtonText
-          )}
-        </button>
-      )}
+
+      <button
+        type="submit"
+        disabled={isRunning}
+        className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
+          isRunning
+            ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
+            : 'btn-primary'
+        }`}
+      >
+        {isRunning ? (
+          <div className="flex items-center justify-center">
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+            Running {submitButtonText}...
+          </div>
+        ) : (
+          submitButtonText
+        )}
+      </button>
     </form>
   )
 }

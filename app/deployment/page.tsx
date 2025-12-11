@@ -2,9 +2,202 @@
 
 import { useState, useEffect } from 'react'
 import { Rocket, Plus, Trash2, CheckCircle, AlertCircle, Settings, X, Edit } from 'lucide-react'
-import { DeploymentConfig, ControllerConfig } from '@/types'
+import { DeploymentConfig, ControllerConfig, MarketMakingControllerConfig, DynamicBBGridControllerConfig } from '@/types'
 import { API_CONFIG } from '@/lib/config'
 import { BollingerControllerName } from '@/types/strategy'
+
+// Strategy-specific display components
+const MarketMakingConfigDisplay = ({ config }: { config: MarketMakingControllerConfig }) => (
+  <>
+    <div className="text-sm text-gray-400 mt-1">
+      {config.trading_pair} • {config.direction_buy ? 'Long' : 'Short'}
+    </div>
+    <div className="flex items-center space-x-4 text-xs text-gray-500 mt-2">
+      <span>Entry: ${config.entry_price?.toLocaleString()}</span>
+      <span>Levels: {config.level_number}</span>
+      <span>Size: ${config.level_size}</span>
+      <span>Total: ${(config.level_size * config.level_number)?.toLocaleString()}</span>
+    </div>
+  </>
+)
+
+const DynamicBBGridConfigDisplay = ({ config }: { config: DynamicBBGridControllerConfig }) => (
+  <>
+    <div className="text-sm text-gray-400 mt-1">
+      {config.trading_pair} • BB Grid Strategy
+    </div>
+    <div className="flex items-center space-x-4 text-xs text-gray-500 mt-2">
+      <span>BB Length: {config.bb_length}</span>
+      <span>Levels: {config.level_number}</span>
+      <span>Size: ${config.level_size}</span>
+      <span>Weak: {(config.bb_weak_threshold * 100).toFixed(1)}%</span>
+      <span>Strong: {(config.bb_strong_threshold * 100).toFixed(1)}%</span>
+    </div>
+  </>
+)
+
+// Main render function for strategy configs
+const renderStrategyConfig = (config: ControllerConfig) => {
+  switch (config.controller_type) {
+    case 'market_making':
+      return <MarketMakingConfigDisplay config={config as MarketMakingControllerConfig} />
+    case 'dynamic_bb_grid':
+      return <DynamicBBGridConfigDisplay config={config as DynamicBBGridControllerConfig} />
+    default:
+      return (
+        <div className="text-sm text-gray-400 mt-1">
+          {config.trading_pair} • {config.controller_type}
+        </div>
+      )
+  }
+}
+
+// Strategy-specific edit forms
+const MarketMakingEditForm = ({
+  config,
+  onChange
+}: {
+  config: MarketMakingControllerConfig;
+  onChange: (field: string, value: any) => void;
+}) => (
+  <>
+    {/* Direction */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Direction
+      </label>
+      <select
+        value={config.direction_buy.toString()}
+        onChange={(e) => onChange('direction_buy', e.target.value === 'true')}
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      >
+        <option value="true">Buy (Long)</option>
+        <option value="false">Sell (Short)</option>
+      </select>
+    </div>
+
+    {/* Entry Price */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Entry Price
+      </label>
+      <input
+        type="number"
+        value={config.entry_price || 0}
+        onChange={(e) => onChange('entry_price', parseFloat(e.target.value) || 0)}
+        step="0.01"
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+
+    {/* Profit Percentage */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Profit Percentage
+      </label>
+      <input
+        type="number"
+        value={config.profit_pct || 0}
+        onChange={(e) => onChange('profit_pct', parseFloat(e.target.value) || 0)}
+        step="0.001"
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+  </>
+)
+
+const DynamicBBGridEditForm = ({
+  config,
+  onChange
+}: {
+  config: DynamicBBGridControllerConfig;
+  onChange: (field: string, value: any) => void;
+}) => (
+  <>
+    {/* Bollinger Band Length */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Bollinger Band Length
+      </label>
+      <input
+        type="number"
+        value={config.bb_length || 20}
+        onChange={(e) => onChange('bb_length', parseInt(e.target.value) || 20)}
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+
+    {/* Bollinger Band Std */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Bollinger Band Standard Deviation
+      </label>
+      <input
+        type="number"
+        value={config.bb_std || 2}
+        onChange={(e) => onChange('bb_std', parseFloat(e.target.value) || 2)}
+        step="0.1"
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+
+    {/* Weak Threshold */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Weak Threshold
+      </label>
+      <input
+        type="number"
+        value={config.bb_weak_threshold || 0.05}
+        onChange={(e) => onChange('bb_weak_threshold', parseFloat(e.target.value) || 0.05)}
+        step="0.01"
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+
+    {/* Strong Threshold */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Strong Threshold
+      </label>
+      <input
+        type="number"
+        value={config.bb_strong_threshold || 0.1}
+        onChange={(e) => onChange('bb_strong_threshold', parseFloat(e.target.value) || 0.1)}
+        step="0.01"
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+
+    {/* Cooldown Time */}
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2">
+        Cooldown Time (seconds)
+      </label>
+      <input
+        type="number"
+        value={config.cooldown_time || 300}
+        onChange={(e) => onChange('cooldown_time', parseInt(e.target.value) || 300)}
+        className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
+      />
+    </div>
+  </>
+)
+
+// Main render function for strategy edit forms
+const renderStrategyEditForm = (
+  config: ControllerConfig,
+  onChange: (field: string, value: any) => void
+) => {
+  switch (config.controller_type) {
+    case 'market_making':
+      return <MarketMakingEditForm config={config as MarketMakingControllerConfig} onChange={onChange} />
+    case 'dynamic_bb_grid':
+      return <DynamicBBGridEditForm config={config as DynamicBBGridControllerConfig} onChange={onChange} />
+    default:
+      return <div className="text-sm text-gray-400">Unsupported strategy type: {config.controller_type}</div>
+  }
+}
 
 interface Account {
   name: string;
@@ -169,6 +362,7 @@ export default function DeploymentPage() {
       if (response.ok) {
         const data = await response.json()
         setAvailableConfigs(data || [])
+        console.log('data are:', data)
       }
     } catch (error) {
       console.error('Failed to load controller configs:', error)
@@ -716,15 +910,7 @@ export default function DeploymentPage() {
                         <h3 className="font-medium text-light">
                           {getStrategyDisplayName(config.controller_name)}
                         </h3>
-                        <div className="text-sm text-gray-400 mt-1">
-                          {config.trading_pair} • {config.direction_buy ? 'Long' : 'Short'}
-                        </div>
-                        <div className="flex items-center space-x-4 text-xs text-gray-500 mt-2">
-                          <span>Entry: ${config.entry_price?.toLocaleString()}</span>
-                          <span>Levels: {config.level_number}</span>
-                          <span>Size: ${config.level_size}</span>
-                          <span>Total: ${(config.level_size * config.level_number)?.toLocaleString()}</span>
-                        </div>
+                        {renderStrategyConfig(config)}
                       </div>
 
                       <div className="flex items-center space-x-2">
@@ -843,36 +1029,7 @@ export default function DeploymentPage() {
                     type="text"
                     value={editConfig.editedConfig.trading_pair || ''}
                     onChange={(e) => handleConfigFieldChange('trading_pair', e.target.value)}
-                    className="w-full"
-                  />
-                </div>
-
-                {/* Direction */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Direction
-                  </label>
-                  <select
-                    value={editConfig.editedConfig.direction_buy ? 'true' : 'false'}
-                    onChange={(e) => handleConfigFieldChange('direction_buy', e.target.value === 'true')}
-                    className="w-full"
-                  >
-                    <option value="true">Buy (Long)</option>
-                    <option value="false">Sell (Short)</option>
-                  </select>
-                </div>
-
-                {/* Entry Price */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Entry Price
-                  </label>
-                  <input
-                    type="number"
-                    value={editConfig.editedConfig.entry_price || 0}
-                    onChange={(e) => handleConfigFieldChange('entry_price', parseFloat(e.target.value) || 0)}
-                    step="0.01"
-                    className="w-full"
+                    className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
                   />
                 </div>
 
@@ -887,23 +1044,7 @@ export default function DeploymentPage() {
                     onChange={(e) => handleConfigFieldChange('level_number', parseInt(e.target.value) || 0)}
                     min="1"
                     max="20"
-                    className="w-full"
-                  />
-                </div>
-
-                {/* Level Percentage */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Level Percentage (%)
-                  </label>
-                  <input
-                    type="number"
-                    value={(editConfig.editedConfig.level_pct || 0) * 100}
-                    onChange={(e) => handleConfigFieldChange('level_pct', (parseFloat(e.target.value) || 0) / 100)}
-                    step="0.1"
-                    min="0.1"
-                    max="10"
-                    className="w-full"
+                    className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
                   />
                 </div>
 
@@ -917,7 +1058,7 @@ export default function DeploymentPage() {
                     value={editConfig.editedConfig.level_size || 0}
                     onChange={(e) => handleConfigFieldChange('level_size', parseFloat(e.target.value) || 0)}
                     step="10"
-                    className="w-full"
+                    className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
                   />
                 </div>
 
@@ -932,22 +1073,12 @@ export default function DeploymentPage() {
                     onChange={(e) => handleConfigFieldChange('time_limit_hours', parseInt(e.target.value) || 0)}
                     min="1"
                     max="168"
-                    className="w-full"
+                    className="w-full bg-dark-300 border border-dark-400 rounded-lg px-3 py-2 text-light focus:border-primary focus:outline-none"
                   />
                 </div>
 
-                {/* Connector Name */}
-                {/* <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Connector
-                  </label>
-                  <input
-                    type="text"
-                    value={editConfig.editedConfig.connector_name || ''}
-                    onChange={(e) => handleConfigFieldChange('connector_name', e.target.value)}
-                    className="w-full"
-                  />
-                </div> */}
+                {/* Strategy-specific fields */}
+                {renderStrategyEditForm(editConfig.editedConfig, handleConfigFieldChange)}
               </div>
 
               {/* Preview Calculation */}
