@@ -1,10 +1,13 @@
 import React, { useEffect, useRef } from 'react'
-import { createChart, ColorType, CandlestickSeries, LineSeries } from 'lightweight-charts'
+import { createChart, ColorType, CandlestickSeries, LineSeries, IChartApi } from 'lightweight-charts'
 import { BacktestingData, BacktestingParams, ExecutorLifecycle, TimelineItem } from './types'
 import { BacktestingFormData } from '@/types/strategy'
 
 const UP_COLOR = 'rgba(72, 243, 33, 0.2)'
 const DOWN_COLOR = 'rgba(243, 37, 33, 0.2)'
+const BB_STD = 'rgba(33, 65, 243, 0.9)'
+const BB_WEAK = 'rgba(121, 33, 243, 0.5)'
+const BB_STRONG = 'rgba(212, 33, 243, 0.5)'
 
 interface CandlestickChartProps {
   timelineData: TimelineItem[]
@@ -12,6 +15,63 @@ interface CandlestickChartProps {
   executorLifecycles: ExecutorLifecycle[]
   chartReady: boolean,
   formConfig: BacktestingFormData
+}
+
+interface BbListItem {
+  bbu: number 
+  bbl: number
+  timestamp: number
+}
+
+
+const calculateWeakBand = (timelineItems: TimelineItem[]): BbListItem[] => 
+  timelineItems.map(timelineItem => {
+    const bb_width_threshold = 0.05
+    const delta = timelineItem.bbu * bb_width_threshold / 2
+    const average = (timelineItem.bbu + timelineItem.bbl) / 2
+    return {
+        bbu: average + delta,
+        bbl: average - delta,
+        timestamp: timelineItem.timestamp
+    }
+  })
+
+const calculateStrongBand = (timelineItems: TimelineItem[]): BbListItem[] => 
+  timelineItems.map(timelineItem => {
+    const bb_width_threshold = 0.1
+    const delta = timelineItem.bbu * bb_width_threshold / 2
+    const average = (timelineItem.bbu + timelineItem.bbl) / 2
+    return {
+        bbu: average + delta,
+        bbl: average - delta,
+        timestamp: timelineItem.timestamp
+    }
+  })
+
+const generateBbLines = (chart: IChartApi, timelineData: BbListItem[], color: string, title: string) => {
+  const upperBandSeries = chart.addSeries(LineSeries, {
+    color,
+    lineWidth: 1,
+    title: title + ' Upper',
+    crosshairMarkerVisible: false
+  })
+  //@ts-ignore
+  upperBandSeries.setData(timelineData.map(kline => ({
+    time: Math.floor(kline.timestamp/1000),
+    value: kline.bbu
+  })))
+
+  const lowerBandSeries = chart.addSeries(LineSeries, {
+    color,
+    lineWidth: 1,
+    title: title + ' Lower',
+    crosshairMarkerVisible: false,
+  })
+  //@ts-ignore
+  lowerBandSeries.setData(timelineData.map(kline => ({
+    time: Math.floor(kline.timestamp/1000),
+    value: kline.bbl
+  })))
 }
 
 
@@ -75,31 +135,11 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
 
       console.log('Bollinger parameters:', { length: bollingerLength, std: bollingerStd })
 
-      // Add upper band
-      const upperBandSeries = chart.addSeries(LineSeries, {
-        color: 'rgba(33, 150, 243, 0.9)',
-        lineWidth: 1,
-        title: 'BB Upper',
-        crosshairMarkerVisible: false
-      })
-      //@ts-ignore
-      upperBandSeries.setData(timelineData.map(kline => ({
-        time: Math.floor(kline.timestamp/1000),
-        value: kline.bbu
-      })))
-
-      // Add lower band
-      const lowerBandSeries = chart.addSeries(LineSeries, {
-        color: 'rgba(33, 150, 243, 0.9)',
-        lineWidth: 1,
-        title: 'BB Lower',
-        crosshairMarkerVisible: false,
-      })
-      //@ts-ignore
-      lowerBandSeries.setData(timelineData.map(kline => ({
-        time: Math.floor(kline.timestamp/1000),
-        value: kline.bbl
-      })))
+      const weakBandSeries = calculateWeakBand(timelineData)
+      const strongBandSeries = calculateStrongBand(timelineData)
+      generateBbLines(chart, timelineData, BB_STD, 'bb_std')
+      generateBbLines(chart, weakBandSeries, BB_WEAK, 'bb_weak')
+      generateBbLines(chart, strongBandSeries, BB_STRONG, 'bb_strong')
       console.log('Bollinger Bands added to chart')
 
       // Add executor lifecycle lines
@@ -124,7 +164,9 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
 
           // Convert timestamps to seconds and create line data
           const startTime = Math.floor(lifecycle.startTime / 1000)
-          const endTime = Math.floor(lifecycle.endTime / 1000)
+          let endTime = Math.floor(lifecycle.endTime / 1000)
+          if (startTime == endTime)
+            endTime ++;
 
           const lineData = [
             { time: startTime, value: lifecycle.entryPrice },

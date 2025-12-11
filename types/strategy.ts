@@ -109,7 +109,7 @@ export const getDefaultFormData = (): BacktestingFormData  => ({
   ...defaultBollingerFormData,
   start_time: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
   end_time: new Date().toISOString().split('T')[0],
-  candleInterval: '5m',
+  candleInterval: '1m',
   initial_balance: 1000,
   fee_pct: 0.0006
 })

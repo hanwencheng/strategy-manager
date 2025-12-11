@@ -7,6 +7,15 @@ interface ExecutorTablesProps {
   timelineData: TimelineItem[]
 }
 
+const timeFormat = {
+  timeZone: 'UTC',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false    
+}
+
 const ExecutorTables: React.FC<ExecutorTablesProps> = ({ data, enhancedExecutors, timelineData }) => {
   const [showUnfilled, setShowUnfilled] = useState(false)
 
@@ -149,24 +158,14 @@ const ExecutorTables: React.FC<ExecutorTablesProps> = ({ data, enhancedExecutors
                     </td>
 
                     <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {new Date(executor.startTime).toLocaleString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
+                      {new Date(executor.startTime).toLocaleString('en-US', timeFormat)}
                     </td>
 
                     <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                       {executor.isActive ? (
                         <span className="text-gray-400">Active</span>
                       ) : (
-                        new Date(executor.endTime).toLocaleString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })
+                        new Date(executor.endTime).toLocaleString('en-US', timeFormat)
                       )}
                     </td>
 
