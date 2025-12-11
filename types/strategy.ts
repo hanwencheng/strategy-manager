@@ -41,13 +41,14 @@ export interface BollingerStrategyConfig {
   // Bollinger Bands parameters
   bb_length: number
   bb_std: number
-  bb_long_threshold: number
-  bb_short_threshold: number
+  bb_weak_threshold: number
+  bb_strong_threshold: number
   // Additional Bollinger parameters
   stop_loss_waiting_time_hours: number
   cooldown_time: number
   profit_skew: number
   stop_loss_skew: number
+  reverse_skew: number
 }
 
 export const BollingerControllerName = 'bollinger_dynamic_bb_grid_v1';
@@ -80,8 +81,8 @@ export const defaultBollingerFormData : BollingerStrategyConfig = {
   time_limit_hours: 6,
   bb_length: 1100,
   bb_std: 2.0,
-  bb_long_threshold: 0.1,
-  bb_short_threshold: 0.9,
+  bb_weak_threshold: 0.04,
+  bb_strong_threshold: 0.08,
   level_number: 5,
   leverage: 10,
   level_size: 100,
@@ -90,13 +91,13 @@ export const defaultBollingerFormData : BollingerStrategyConfig = {
   profit_pct: 0.0015,
   stop_loss_pct: 0.0015,
   stop_loss_waiting_time_hours: 6,
+  reverse_skew: 0.2,
 }
 
 export interface BacktestingFormData extends BollingerStrategyConfig{
   start_time: string
   end_time: string
   candleInterval: string
-  initial_balance: number
   fee_pct: number
 }
 
@@ -110,12 +111,11 @@ export const getDefaultFormData = (): BacktestingFormData  => ({
   start_time: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
   end_time: new Date().toISOString().split('T')[0],
   candleInterval: '1m',
-  initial_balance: 1000,
   fee_pct: 0.0006
 })
 
-export const buildBollingerBacktestingConfig = (formData: BacktestingFormData): BacktestingPostData => {
-  const { start_time, end_time, candleInterval, initial_balance,
+export const buildBollingerRuntimeConfig = (formData: BacktestingFormData): BacktestingPostData => {
+  const { start_time, end_time, candleInterval,
   fee_pct, ...bollingerConfig } = formData
   return {
     ...bollingerConfig,

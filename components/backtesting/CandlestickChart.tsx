@@ -6,7 +6,8 @@ import { BacktestingFormData } from '@/types/strategy'
 const UP_COLOR = 'rgba(72, 243, 33, 0.2)'
 const DOWN_COLOR = 'rgba(243, 37, 33, 0.2)'
 const BB_STD = 'rgba(33, 65, 243, 0.9)'
-const BB_WEAK = 'rgba(121, 33, 243, 0.5)'
+const BB_WEAK = 'rgba(121, 33, 243, 0.4)'
+const BB_MIDDLE = 'rgba(163, 33, 243, 0.5)'
 const BB_STRONG = 'rgba(212, 33, 243, 0.5)'
 
 interface CandlestickChartProps {
@@ -23,22 +24,9 @@ interface BbListItem {
   timestamp: number
 }
 
-
-const calculateWeakBand = (timelineItems: TimelineItem[]): BbListItem[] => 
+const calculateBand = (timelineItems: TimelineItem[], bandThreshold: number): BbListItem[] => 
   timelineItems.map(timelineItem => {
-    const bb_width_threshold = 0.05
-    const delta = timelineItem.bbu * bb_width_threshold / 2
-    const average = (timelineItem.bbu + timelineItem.bbl) / 2
-    return {
-        bbu: average + delta,
-        bbl: average - delta,
-        timestamp: timelineItem.timestamp
-    }
-  })
-
-const calculateStrongBand = (timelineItems: TimelineItem[]): BbListItem[] => 
-  timelineItems.map(timelineItem => {
-    const bb_width_threshold = 0.1
+    const bb_width_threshold = bandThreshold
     const delta = timelineItem.bbu * bb_width_threshold / 2
     const average = (timelineItem.bbu + timelineItem.bbl) / 2
     return {
@@ -86,8 +74,6 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
   useEffect(() => {
     if (!chartContainerRef.current || !backtestingParams) return
 
-    console.log('Initializing chart...')
-
     // Create the chart
     const chart = createChart(chartContainerRef.current, {
       layout: {
@@ -101,8 +87,6 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
         timeVisible: true,      // show hh:mm (not just date)
       },
     })
-
-    console.log('Chart created')
 
     // Add candlestick series using v5 addSeries method
     const candlestickSeries = chart.addSeries(CandlestickSeries, {
@@ -127,25 +111,16 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
       //@ts-ignore
       candlestickSeries.setData(candleData)
 
-      console.log('Form config:', formConfig)
-
-      // Extract Bollinger parameters from form config
-      const bollingerLength = formConfig.bb_length || 20
-      const bollingerStd = formConfig.bb_std || 2.0
-
-      console.log('Bollinger parameters:', { length: bollingerLength, std: bollingerStd })
-
-      const weakBandSeries = calculateWeakBand(timelineData)
-      const strongBandSeries = calculateStrongBand(timelineData)
+      // const weakBandSeries = calculateBand(timelineData)
+      const middleBandSeries = calculateBand(timelineData, formConfig.bb_weak_threshold)
+      const strongBandSeries = calculateBand(timelineData, formConfig.bb_strong_threshold)
       generateBbLines(chart, timelineData, BB_STD, 'bb_std')
-      generateBbLines(chart, weakBandSeries, BB_WEAK, 'bb_weak')
+      // generateBbLines(chart, weakBandSeries, BB_WEAK, 'bb_weak')
+      generateBbLines(chart, middleBandSeries, BB_MIDDLE, 'bb_middle')
       generateBbLines(chart, strongBandSeries, BB_STRONG, 'bb_strong')
-      console.log('Bollinger Bands added to chart')
 
       // Add executor lifecycle lines
       if (executorLifecycles && executorLifecycles.length > 0) {
-        console.log('Adding executor lifecycles:', executorLifecycles.length)
-
         executorLifecycles.forEach((lifecycle, index) => {
           // Determine line color based on PnL
           const lineColor = lifecycle.netPnl > 0
@@ -175,16 +150,7 @@ const CandlestickChart: React.FC<CandlestickChartProps> = ({
 
           //@ts-ignore
           executorLineSeries.setData(lineData)
-
-          console.log(`Added executor ${index + 1} line:`, {
-            netPnl: lifecycle.netPnl,
-            entryPrice: lifecycle.entryPrice,
-            closePrice: lifecycle.closePrice,
-            color: lineColor
-          })
         })
-
-        console.log('All executor lifecycle lines added to chart')
       }
     } else {
       console.warn('No kline data or config data yet')

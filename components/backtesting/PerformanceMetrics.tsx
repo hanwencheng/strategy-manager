@@ -22,14 +22,11 @@ const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetr
 
     setIsCreatingStrategy(true)
     try {
-      // Navigate to strategy page with prefilled config from backtesting results
-      const strategyConfig = {
-        connector_name: formConfig.connector_name,
-        trading_pair: formConfig.trading_pair,
-      }
-
-      // Store config in localStorage for the strategy page to pick up
-      await postConfig('dynamic_bb_grid', BollingerControllerName, formConfig)
+      await postConfig('dynamic_bb_grid', BollingerControllerName, {
+        ...formConfig,
+        connector_name: 'hyperliquid_perpetual',
+        trading_pair: formConfig.trading_pair.split('-')[0].toUpperCase() + '-USD'
+      })
 
       // Show success popup
       setShowSuccessModal(true)
@@ -45,7 +42,7 @@ const PerformanceMetrics: React.FC<PerformanceMetricsProps> = ({ performanceMetr
       {/* Header with Make it a Strategy button */}
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-semibold text-gray-900">Performance Metrics</h2>
-        {performanceMetrics.total_pnl !== null && performanceMetrics.total_pnl > 0 && (
+        {performanceMetrics.total_pnl !== null && (
           <button
             onClick={handleMakeStrategy}
             disabled={isCreatingStrategy || !formConfig}

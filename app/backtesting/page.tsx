@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import BacktestingForm from '@/components/BacktestingForm'
 import { BacktestingVisualization } from '@/components/backtesting'
 import { API_CONFIG } from '@/lib/config'
-import { BacktestingFormData, buildBollingerBacktestingConfig, defaultBollingerFormData } from '@/types/strategy'
+import { BacktestingFormData, buildBollingerRuntimeConfig, defaultBollingerFormData } from '@/types/strategy'
 import { formatTimeToSeconds } from '@/utils/timeFormater'
 
 interface BacktestingResult {
@@ -27,7 +27,7 @@ export default function BacktestingPage() {
 
     try {
       // Convert dates to Unix timestamps
-      const backTestingConfig = buildBollingerBacktestingConfig(formData)
+      const backTestingConfig = buildBollingerRuntimeConfig(formData)
 
       // Prepare API request body
       const requestBody = {

@@ -418,6 +418,7 @@ export default function DeploymentPage() {
       }
 
       const result = await deployResponse.json()
+      console.log('deploy result is:', result)
 
       setDeploymentStatus({
         type: 'success',

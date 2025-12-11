@@ -46,10 +46,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Market Configuration */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Market Configuration
-        </h3>
-
+        <div className='grid grid-cols-3 gap-4'>
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-1">
             Exchange
@@ -66,96 +63,47 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
             ))}
           </select>
         </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">
-            Trading Pair
-          </label>
-          <input
-            type="text"
-            value={formData.trading_pair}
-            onChange={(e) => {
-                if(formData.connector_name == 'hyperliquid_perpetual'){
-                  handleInputChange('trading_pair', e.target.value.split('-')[0].toUpperCase() + '-USD')
-                } else {
-                  handleInputChange('trading_pair', e.target.value.split('-')[0].toUpperCase() + '-USDT')
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-1">
+              Trading Pair
+            </label>
+            <input
+              type="text"
+              value={formData.trading_pair}
+              onChange={(e) => {
+                  if(formData.connector_name == 'hyperliquid_perpetual'){
+                    handleInputChange('trading_pair', e.target.value.split('-')[0].toUpperCase() + '-USD')
+                  } else {
+                    handleInputChange('trading_pair', e.target.value.split('-')[0].toUpperCase() + '-USDT')
+                  }
                 }
               }
-            }
-            className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-            placeholder="BTC-USDT"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Implement Settings
-        </h3>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
-              Initial Balance
-            </label>
-            <input
-              type="number"
-              value={formData.initial_balance}
-              onChange={(e) => handleInputChange('initial_balance', parseFloat(e.target.value))}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="100"
+              placeholder="BTC-USDT"
             />
           </div>
-
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Trading Fee %
+              Candle Interval
             </label>
-            <input
-              type="number"
-              value={formData.fee_pct * 100}
-              onChange={(e) => handleInputChange('fee_pct', parseFloat(e.target.value) / 100)}
+            <select
+              value={formData.interval}
+              onChange={(e) => handleInputChange('interval', e.target.value)}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="0"
-              max="1"
-              step="0.0001"
-            />
-            <span className="text-xs text-gray-500">Current: {(formData.fee_pct * 100).toFixed(4)}%</span>
+            >
+              {intervals.map(interval => (
+                <option key={interval} value={interval}>
+                  {interval}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      </div>
-
-      {/* Time Configuration */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Time Period
-        </h3>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">
-            Candle Interval
-          </label>
-          <select
-            value={formData.interval}
-            onChange={(e) => handleInputChange('interval', e.target.value)}
-            className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            {intervals.map(interval => (
-              <option key={interval} value={interval}>
-                {interval}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
       {/* Bollinger Bands Parameters */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium text-light border-b border-dark-400 pb-2">
-          Bollinger Bands
-        </h3>
-
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-4 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
               BB Length
@@ -184,20 +132,16 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
               step="0.1"
             />
           </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Long Threshold (Oversold)
-              <span className="text-xs text-gray-500 block">BBP &lt; threshold triggers BUY</span>
+            Weak Trend BB Width Percentage
             </label>
             <input
               type="number"
-              value={formData.bb_long_threshold}
-              onChange={(e) => handleInputChange('bb_long_threshold', parseFloat(e.target.value))}
+              value={formData.bb_weak_threshold}
+              onChange={(e) => handleInputChange('bb_weak_threshold', parseFloat(e.target.value))}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="0"
+              min="-1"
               max="1"
               step="0.01"
             />
@@ -205,15 +149,14 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
 
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Short Threshold (Overbought)
-              <span className="text-xs text-gray-500 block">BBP &gt; threshold triggers SELL</span>
+              Strong Trend BB Width Percentage
             </label>
             <input
               type="number"
-              value={formData.bb_short_threshold}
-              onChange={(e) => handleInputChange('bb_short_threshold', parseFloat(e.target.value))}
+              value={formData.bb_strong_threshold}
+              onChange={(e) => handleInputChange('bb_strong_threshold', parseFloat(e.target.value))}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="0"
+              min="-1"
               max="1"
               step="0.01"
             />
@@ -227,8 +170,7 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
           Dynamic Grid Configuration
         </h3>
 
-        <div className="grid grid-cols-2 gap-4">
-
+        <div className="grid grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
               Max Executors Per Side
@@ -284,10 +226,38 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
               step="1"
             />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-1">
+              Stop Loss Wait (Hours)
+            </label>
+            <input
+              type="number"
+              value={formData.stop_loss_waiting_time_hours}
+              onChange={(e) => handleInputChange('stop_loss_waiting_time_hours', parseFloat(e.target.value))}
+              className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="0"
+              max="168"
+              step="0.5"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-1">
+              Reverse Skew
+            </label>
+            <input
+              type="number"
+              value={formData.reverse_skew}
+              onChange={(e) => handleInputChange('reverse_skew', parseFloat(e.target.value))}
+              className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              min="0"
+              max="1"
+              step="0.01"
+            />
+          </div>
         </div>
         
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-3 gap-2">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
               Accumulate % (Grid Spacing)
@@ -317,8 +287,6 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
             />
             <span className="text-xs text-gray-500">Current: {(formData.profit_pct * 100).toFixed(4)}%</span>
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
               Stop Loss %
@@ -331,21 +299,6 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
               step="0.0001"
             />
             <span className="text-xs text-gray-500">Current: {(formData.stop_loss_pct * 100).toFixed(4)}%</span>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
-              Stop Loss Wait (Hours)
-            </label>
-            <input
-              type="number"
-              value={formData.stop_loss_waiting_time_hours}
-              onChange={(e) => handleInputChange('stop_loss_waiting_time_hours', parseFloat(e.target.value))}
-              className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="0"
-              max="168"
-              step="0.5"
-            />
           </div>
         </div>
       </div>

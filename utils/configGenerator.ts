@@ -1,7 +1,7 @@
 import yaml from 'js-yaml'
 import { StrategyGroupConfig, StrategyType } from '@/types'
 import { API_CONFIG } from '@/lib/config'
-import { BollingerControllerName } from '@/types/strategy';
+import { BollingerControllerName, buildBollingerRuntimeConfig } from '@/types/strategy';
 
 // Strategy configurations with their skew values
 const strategySkews: Record<StrategyType, { profitSkew: number; stopLossSkew: number }> = {
@@ -22,8 +22,9 @@ const connectorMapping = {
 
 export async function postConfig(controller_type: string, controllerName: string, formData: any) {
   const configId = `test-${controller_type}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+  const runtimeConfig = buildBollingerRuntimeConfig(formData)
   const controllerConfig = {
-    ...formData,
+    ...runtimeConfig,
     controller_type,
     id: configId,
     controller_name: controllerName
