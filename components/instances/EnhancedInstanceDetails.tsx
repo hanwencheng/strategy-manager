@@ -1,11 +1,176 @@
 import { Activity, Target, Wallet, TrendingUp as TrendingUpIcon } from 'lucide-react'
-import { EnhancedBotData } from '@/types/instances'
+import { EnhancedBotData, ControllerConfig, MarketMakingInstanceConfig, DynamicBBGridInstanceConfig } from '@/types/instances'
 import { StrategyType } from '@/types'
 import LevelsPreview from '@/components/LevelsPreview'
 
 interface EnhancedInstanceDetailsProps {
   data: EnhancedBotData | undefined
   botName: string
+}
+
+const MarketMakingConfigDisplay: React.FC<{ config: MarketMakingInstanceConfig }> = ({ config }) => {
+  const formatNumber = (num: number) => {
+    return new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6
+    }).format(num)
+  }
+
+  const formatCurrency = (num: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(num)
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-3 text-sm mb-3">
+      <div>
+        <p className="text-gray-400">Entry Price</p>
+        <p className="text-light font-medium">{formatCurrency(config.entry_price)}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Level Size</p>
+        <p className="text-light font-medium">${formatNumber(config.level_size)}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Leverage</p>
+        <p className="text-light font-medium">{config.leverage}x</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Trading Pair</p>
+        <p className="text-light font-medium">{config.trading_pair}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Direction</p>
+        <p className={`font-medium ${config.direction_buy ? 'text-primary' : 'text-danger'}`}>
+          {config.direction_buy ? 'BUY' : 'SELL'}
+        </p>
+      </div>
+      <div>
+        <p className="text-gray-400">Levels</p>
+        <p className="text-light font-medium">{config.level_number}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Profit Level %</p>
+        <p className="text-light font-medium">{(config.profit_pct * 100).toFixed(2)}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Stop Loss %</p>
+        <p className="text-light font-medium">{(config.stop_loss_pct * 100).toFixed(2)}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Accumulate %</p>
+        <p className="text-light font-medium">{(config.accumulate_pct * 100).toFixed(2)}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Time Limit</p>
+        <p className="text-light font-medium">{config.time_limit_hours}h</p>
+      </div>
+    </div>
+  )
+}
+
+const DynamicBBGridConfigDisplay: React.FC<{ config: DynamicBBGridInstanceConfig }> = ({ config }) => {
+  const formatNumber = (num: number) => {
+    return new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6
+    }).format(num)
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-3 text-sm mb-3">
+      <div>
+        <p className="text-gray-400">Trading Pair</p>
+        <p className="text-light font-medium">{config.trading_pair}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Level Size</p>
+        <p className="text-light font-medium">${formatNumber(config.level_size)}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Position Mode</p>
+        <p className="text-light font-medium">{config.position_mode}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Leverage</p>
+        <p className="text-light font-medium">{config.leverage}x</p>
+      </div>
+      <div>
+        <p className="text-gray-400">BB Length</p>
+        <p className="text-light font-medium">{config.bb_length}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">BB Std</p>
+        <p className="text-light font-medium">{config.bb_std}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Weak Threshold</p>
+        <p className="text-light font-medium">{config.bb_weak_threshold}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Strong Threshold</p>
+        <p className="text-light font-medium">{config.bb_strong_threshold}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Levels</p>
+        <p className="text-light font-medium">{config.level_number}</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Profit %</p>
+        <p className="text-light font-medium">{(config.profit_pct * 100).toFixed(2)}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Stop Loss %</p>
+        <p className="text-light font-medium">{(config.stop_loss_pct * 100).toFixed(2)}%</p>
+      </div>
+      <div>
+        <p className="text-gray-400">Accumulate %</p>
+        <p className="text-light font-medium">{(config.accumulate_pct * 100).toFixed(2)}%</p>
+      </div>
+    </div>
+  )
+}
+
+const renderStrategyConfig = (controller: ControllerConfig) => {
+  switch (controller.controller_type) {
+    case 'market_making':
+      return <MarketMakingConfigDisplay config={controller.config as MarketMakingInstanceConfig} />
+    case 'dynamic_bb_grid':
+      return <DynamicBBGridConfigDisplay config={controller.config as DynamicBBGridInstanceConfig} />
+    default:
+      return <div className="text-gray-400">Unknown strategy type</div>
+  }
+}
+
+const renderLevelPreview = (controller: ControllerConfig) => {
+  if (controller.controller_type === 'market_making') {
+    const config = controller.config as MarketMakingInstanceConfig
+    return (
+      <div className="mt-3">
+        <LevelsPreview
+          config={{
+            entry_price: config.entry_price,
+            level_number: config.level_number,
+            profit_pct: config.profit_pct,
+            stop_loss_pct: config.stop_loss_pct,
+            accumulate_pct: config.accumulate_pct,
+            direction_buy: config.direction_buy,
+            level_size: config.level_size
+          }}
+          strategyType={controller.controller_name as StrategyType}
+          title="Level Preview"
+          showStrategyInfo={false}
+          className="bg-dark-200"
+        />
+      </div>
+    )
+  }
+
+  return null
 }
 
 const EnhancedInstanceDetails: React.FC<EnhancedInstanceDetailsProps> = ({
@@ -61,69 +226,9 @@ const EnhancedInstanceDetails: React.FC<EnhancedInstanceDetailsProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-sm mb-3">
-                  <div>
-                    <p className="text-gray-400">Entry Price</p>
-                    <p className="text-light font-medium">{formatCurrency(controller.config.entry_price)}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Level Size</p>
-                    <p className="text-light font-medium">${formatNumber(controller.config.level_size)}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Leverage</p>
-                    <p className="text-light font-medium">{controller.config.leverage}x</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Trading Pair</p>
-                    <p className="text-light font-medium">{controller.config.trading_pair}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Direction</p>
-                    <p className={`font-medium ${controller.config.direction_buy ? 'text-primary' : 'text-danger'}`}>
-                      {controller.config.direction_buy ? 'BUY' : 'SELL'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Levels</p>
-                    <p className="text-light font-medium">{controller.config.level_number}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Profit Level %</p>
-                    <p className="text-light font-medium">{(controller.config.profit_pct * 100).toFixed(2)}%</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Stop Loss %</p>
-                    <p className="text-light font-medium">{(controller.config.stop_loss_pct * 100).toFixed(2)}%</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Accumulate %</p>
-                    <p className="text-light font-medium">{(controller.config.accumulate_pct * 100).toFixed(2)}%</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Time Limit</p>
-                    <p className="text-light font-medium">{controller.config.time_limit_hours}h</p>
-                  </div>
-                </div>
+{renderStrategyConfig(controller)}
 
-                {/* Level Preview Section */}
-                <div className="mt-3">
-                  <LevelsPreview
-                    config={{
-                      entry_price: controller.config.entry_price,
-                      level_number: controller.config.level_number,
-                      profit_pct: controller.config.profit_pct,
-                      stop_loss_pct: controller.config.stop_loss_pct,
-                      accumulate_pct: controller.config.accumulate_pct,
-                      direction_buy: controller.config.direction_buy,
-                      level_size: controller.config.level_size
-                    }}
-                    strategyType={controller.controller_name as StrategyType}
-                    title="Level Preview"
-                    showStrategyInfo={false}
-                    className="bg-dark-200"
-                  />
-                </div>
+{renderLevelPreview(controller)}
 
                 <div className="border-t border-dark-400 pt-3 mt-3">
                   <div className="grid grid-cols-2 gap-3 text-xs">

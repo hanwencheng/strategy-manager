@@ -51,26 +51,53 @@ export interface ActiveOrder {
   created_at: string;
 }
 
+// Base interface for all controller configs in instances
+export interface BaseInstanceControllerConfig {
+  connector_name: string;
+  trading_pair: string;
+  level_number: number;
+  level_size: number;
+  accumulate_pct: number;
+  stop_loss_pct: number;
+  time_limit_hours: number;
+  leverage: number;
+  profit_pct: number;
+}
+
+// Market Making specific config for instances
+export interface MarketMakingInstanceConfig extends BaseInstanceControllerConfig {
+  direction_buy: boolean;
+  entry_price: number;
+  level_pct?: number;
+  candles_config: any[];
+}
+
+// Dynamic BB Grid specific config for instances
+export interface DynamicBBGridInstanceConfig extends BaseInstanceControllerConfig {
+  position_mode: string;
+  candles_connector: string;
+  candles_trading_pair: string;
+  interval: string;
+  bb_length: number;
+  bb_std: number;
+  bb_weak_threshold: number;
+  bb_strong_threshold: number;
+  stop_loss_waiting_time_hours: number;
+  cooldown_time: number;
+  profit_skew: number;
+  stop_loss_skew: number;
+  reverse_skew: number;
+}
+
+// Union type for instance configs
+export type InstanceStrategyConfig = MarketMakingInstanceConfig | DynamicBBGridInstanceConfig;
+
 export interface ControllerConfig {
   id: string;
   controller_name: string;
-  controller_type: string;
+  controller_type: 'market_making' | 'dynamic_bb_grid';
   status: string;
-  config: {
-    connector_name: string;
-    trading_pair: string;
-    direction_buy: boolean;
-    entry_price: number;
-    level_number: number;
-    level_pct?: number;
-    profit_pct: number;
-    stop_loss_pct: number;
-    accumulate_pct: number;
-    level_size: number;
-    leverage: number;
-    time_limit_hours: number;
-    candles_config: any[];
-  };
+  config: InstanceStrategyConfig;
   performance: {
     realized_pnl_quote: number;
     unrealized_pnl_quote: number;

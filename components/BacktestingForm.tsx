@@ -218,11 +218,11 @@ const BacktestingForm: React.FC<BacktestingFormProps> = ({
             <input
               type="number"
               value={formData.time_limit_hours}
-              onChange={(e) => handleInputChange('time_limit_hours', parseInt(e.target.value))}
+              onChange={(e) => handleInputChange('time_limit_hours', parseFloat(e.target.value))}
               className="w-full border border-dark-400 bg-dark-100 text-light rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              min="1"
+              min="0"
               max="168"
-              step="1"
+              step="0.1"
             />
           </div>
           <div>

@@ -155,6 +155,8 @@ export function useInstancesData() {
                 headers: { 'Authorization': API_CONFIG.getAuthHeader() }
               })
 
+              debugger;
+
               let config = {
                 connector_name: 'hyperliquid_perpetual',
                 trading_pair: 'BTC-USD',
